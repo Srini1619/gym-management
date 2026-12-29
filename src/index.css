@@ -1,0 +1,84 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource/barlow-condensed/500.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import 'tailwindcss';
+
+:root {
+  font-family: 'Manrope Variable', 'Segoe UI', sans-serif;
+  color: #eeeadd;
+  background: #0b0c0a;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --color-canvas: #0b0c0a;
+  --color-sidebar: #10110e;
+  --color-panel: #13140f;
+  --color-panel-raised: #191a14;
+  --color-rule: #282920;
+  --color-gold: #d8b764;
+  --color-gold-muted: #a58a4d;
+  --color-cream: #eeeadd;
+  --color-secondary: #9a9a8e;
+  --color-subtle: #74756a;
+  --color-green: #88a883;
+  --color-yellow: #d7b562;
+  --color-red: #d16f61;
+
+  font-optical-sizing: auto;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-color: #695936 #11120f;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #11120f;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid #11120f;
+  background: #695936;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #927849;
+}
+
+body {
+  min-width: 0;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--color-canvas);
+  background: var(--color-gold);
+}

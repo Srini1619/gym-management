@@ -1,0 +1,359 @@
+.public-checkin {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  color: var(--color-cream);
+  background:
+    radial-gradient(ellipse at 50% 38%, rgb(216 183 100 / 6%), transparent 42%),
+    var(--color-canvas);
+}
+
+.checkin-header {
+  display: flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 clamp(16px, 5vw, 64px);
+  border-bottom: 1px solid #292a22;
+  background: #0e0f0c;
+}
+
+.checkin-brand,
+.checkin-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-cream);
+  font-size: 10px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.checkin-brand > span:last-child > span {
+  color: var(--color-gold);
+}
+
+.checkin-brand-mark {
+  display: grid;
+  width: 33px;
+  height: 33px;
+  place-items: center;
+  color: #17150e;
+  background: var(--color-gold);
+}
+
+.checkin-home-link {
+  color: #999a8e;
+  font-size: 9px;
+}
+
+.checkin-home-link:hover {
+  color: var(--color-gold);
+}
+
+.checkin-kiosk {
+  width: min(100% - 30px, 500px);
+  align-self: center;
+  margin: auto 0;
+  padding: clamp(25px, 6vw, 43px);
+  border: 1px solid #393629;
+  background:
+    linear-gradient(145deg, rgb(216 183 100 / 4%), transparent 43%),
+    #13140f;
+  box-shadow: 0 25px 70px rgb(0 0 0 / 26%);
+}
+
+.checkin-kiosk-rule {
+  width: 36px;
+  height: 2px;
+  margin-bottom: 15px;
+  background: var(--color-gold);
+}
+
+.checkin-kicker {
+  margin: 0 0 13px;
+  color: #c7ad6d;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.checkin-kiosk h1 {
+  margin: 0;
+  color: #f0eddf;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: clamp(57px, 10vw, 75px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 0.88;
+}
+
+.checkin-intro {
+  max-width: 340px;
+  margin: 18px 0 25px;
+  color: #a0a094;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.checkin-form {
+  display: grid;
+  gap: 9px;
+}
+
+.checkin-form > label {
+  color: #d4d1c3;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.checkin-form > input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid #4b4738;
+  border-radius: 0;
+  color: #f1eddf;
+  background: #0c0d0b;
+  font-size: 15px;
+  letter-spacing: 0.015em;
+}
+
+.checkin-form > input::placeholder {
+  color: #67685f;
+  font-size: 12px;
+}
+
+.checkin-form > input:focus {
+  border-color: var(--color-gold);
+  outline: 2px solid rgb(216 183 100 / 22%);
+  outline-offset: 2px;
+}
+
+.checkin-form > small {
+  color: #7f8075;
+  font-size: 8px;
+}
+
+.checkin-submit {
+  display: flex;
+  min-height: 53px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--color-gold);
+  color: #17150e;
+  background: var(--color-gold);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.checkin-submit:hover:not(:disabled) {
+  border-color: #e8cc7c;
+  background: #e8cc7c;
+}
+
+.checkin-submit:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.checkin-submit:focus-visible {
+  outline: 2px solid #f2d882;
+  outline-offset: 3px;
+}
+
+.checkin-form-error {
+  margin: 0;
+  padding: 9px 10px;
+  border-left: 2px solid var(--color-red);
+  color: #e0aaa1;
+  background: #211411;
+  font-size: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.checkin-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid #34352c;
+  background: #171812;
+}
+
+.checkin-result-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #4b4738;
+  color: var(--color-gold);
+  background: #211e14;
+}
+
+.checkin-result > span:last-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.checkin-result strong {
+  color: #e7e3d4;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.checkin-result .checkin-result-badge {
+  width: fit-content;
+  margin-bottom: 3px;
+  padding: 4px 7px;
+  border: 1px solid #48563e;
+  color: #c3d2b6;
+  background: #172016;
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.checkin-result .checkin-result-badge.badge-out {
+  border-color: #51452c;
+  color: #e4ce92;
+  background: #211e14;
+}
+
+.checkin-result small {
+  color: #929286;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.checkin-result-details {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+.checkin-result-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.checkin-result-details dt {
+  color: #98998d;
+  font-size: 9px;
+}
+
+.checkin-result-details dd {
+  margin: 0;
+  color: #e7e3d4;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.checkin-result-success {
+  border-color: #35442f;
+  background: #151b13;
+}
+
+.checkin-result-success .checkin-result-icon {
+  border-color: #48563e;
+  color: #b8caa7;
+  background: #172016;
+}
+
+.checkin-result-success strong {
+  color: #c3d2b6;
+}
+
+.checkin-result-error {
+  border-color: #604039;
+  background: #1b1210;
+}
+
+.checkin-result-error .checkin-result-icon {
+  border-color: #604039;
+  color: #e0a197;
+  background: #211411;
+}
+
+.checkin-result-warning {
+  border-color: #4c412b;
+  background: #1a1811;
+}
+
+.checkin-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 21px;
+  padding-top: 15px;
+  border-top: 1px solid #2b2c23;
+  color: #818277;
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.checkin-privacy svg {
+  flex: 0 0 auto;
+  color: #a58a4d;
+}
+
+.checkin-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px clamp(16px, 5vw, 64px);
+  border-top: 1px solid #292a22;
+  color: #77786d;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.checkin-footer span:first-child {
+  color: #a39469;
+}
+
+@media (max-width: 480px) {
+  .checkin-header {
+    min-height: 58px;
+    padding: 0 13px;
+  }
+
+  .checkin-kiosk {
+    width: min(100% - 20px, 430px);
+    padding: 24px 17px;
+  }
+
+  .checkin-kiosk h1 {
+    font-size: 57px;
+  }
+
+  .checkin-form > input {
+    min-height: 58px;
+    font-size: 14px;
+  }
+
+  .checkin-submit {
+    min-height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checkin-submit {
+    transition: none;
+  }
+}

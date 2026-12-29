@@ -1,0 +1,618 @@
+import { useEffect, useState } from 'react'
+import {
+  Activity,
+  CalendarDays,
+  Clock3,
+  Dumbbell,
+  FileSpreadsheet,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquareText,
+  QrCode,
+  Settings2,
+  UserRound,
+  UsersRound,
+  WalletCards,
+  X,
+} from 'lucide-react'
+import DashboardPage from './pages/DashboardPage'
+import MembersPage from './pages/MembersPage'
+import AttendancePage from './pages/AttendancePage'
+import CheckInQrPage from './pages/CheckInQrPage'
+import MembershipPlansPage from './pages/MembershipPlansPage'
+import PaymentsPage from './pages/PaymentsPage'
+import ExpiryManagementPage from './pages/ExpiryManagementPage'
+import ExcelReportsPage from './pages/ExcelReportsPage'
+import MemberInquiriesPage from './pages/MemberInquiriesPage'
+import MemberPortalPage from './pages/MemberPortalPage'
+import PublicWebsitePage from './pages/PublicWebsitePage'
+import PublicCheckInPage from './pages/PublicCheckInPage'
+import RegistrationQrPage from './pages/RegistrationQrPage'
+import SelfRegistrationPage from './pages/SelfRegistrationPage'
+import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
+import { supabase, supabaseSetupMessage } from './lib/supabase'
+import './App.css'
+import './Modules.css'
+
+const navigation = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'members', label: 'Members', icon: UsersRound },
+  { id: 'inquiries', label: 'Inquiries', icon: Inbox },
+  { id: 'registration-qr', label: 'Registration QR', icon: QrCode },
+  { id: 'attendance', label: 'Attendance', icon: CalendarDays },
+  { id: 'checkin-qr', label: 'Check-in QR', icon: QrCode },
+  { id: 'plans', label: 'Membership Plans', icon: Dumbbell },
+  { id: 'payments', label: 'Payments', icon: WalletCards },
+  { id: 'expiry', label: 'Expiry Management', icon: Clock3 },
+  { id: 'whatsapp', label: 'WhatsApp Notifications', icon: MessageSquareText },
+  { id: 'reports', label: 'Excel Reports', icon: FileSpreadsheet },
+  { id: 'portal', label: 'Member Portal', icon: UserRound },
+  { id: 'settings', label: 'Settings', icon: Settings2 },
+]
+
+function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
+  const [loginMode, setLoginMode] = useState(() =>
+    new URLSearchParams(window.location.search).get('mode') === 'member' ? 'member' : 'admin',
+  )
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [formError, setFormError] = useState('')
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setFormError('')
+    try {
+      const { error } = await onSignIn(email.trim(), password)
+      if (error) {
+        setFormError(error.message)
+      }
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Sign-in failed.')
+    }
+  }
+
+  return (
+    <main className="auth-layout">
+      <section className="auth-card">
+        <a className="auth-home-link" href="/">Back to GYM Management</a>
+        <div className="brand-lockup auth-brand">
+          <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
+          <span className="brand-name">GYM<span> MANAGEMENT</span></span>
+          <p>{loginMode === 'admin' ? 'ADMIN PORTAL' : 'MEMBER PORTAL'}</p>
+        </div>
+        <div className="auth-copy">
+          <p className="panel-kicker">Secure access</p>
+          <h1>{loginMode === 'admin' ? 'Sign in to your gym.' : 'Sign in to your membership.'}</h1>
+          <p>
+            {loginMode === 'admin'
+              ? 'Use your gym administrator account.'
+              : 'Use the account invitation sent by your gym.'}
+            {' '}Your account role determines which records you can access.
+          </p>
+        </div>
+        <div className="auth-mode-switch" role="group" aria-label="Choose sign-in type">
+          <button
+            aria-pressed={loginMode === 'admin'}
+            className={loginMode === 'admin' ? 'is-selected' : ''}
+            onClick={() => setLoginMode('admin')}
+            type="button"
+          >
+            Admin
+          </button>
+          <button
+            aria-pressed={loginMode === 'member'}
+            className={loginMode === 'member' ? 'is-selected' : ''}
+            onClick={() => setLoginMode('member')}
+            type="button"
+          >
+            Member
+          </button>
+        </div>
+        {(authError || supabaseError) && (
+          <div className="data-notice data-notice-error" role="alert">
+            <strong>{authError ? 'Sign-in failed.' : 'Database setup is incomplete.'}</strong>
+            <span>{authError || supabaseError}</span>
+          </div>
+        )}
+        <form className="auth-form" onSubmit={handleSubmit}>
+          <label className="form-field">
+            <span>Email</span>
+            <input
+              autoComplete="username"
+              autoFocus
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              type="email"
+              value={email}
+            />
+          </label>
+          <label className="form-field">
+            <span>Password</span>
+            <input
+              autoComplete="current-password"
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              type="password"
+              value={password}
+            />
+          </label>
+          {formError && <p className="form-error" role="alert">{formError}</p>}
+          <button className="primary-button auth-submit" type="submit" disabled={saving}>
+            {saving ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+        <p className="auth-footnote">
+          {loginMode === 'admin'
+            ? 'Admin accounts are managed in Supabase; public sign-up is disabled.'
+            : 'Member accounts are created by an administrator; public sign-up is disabled.'}
+        </p>
+      </section>
+    </main>
+  )
+}
+
+function AccessStatus({ message, onSignOut, title }) {
+  return (
+    <main className="auth-layout">
+      <section className="auth-card access-card">
+        <div className="brand-lockup auth-brand">
+          <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
+          <span className="brand-name">GYM<span> MANAGEMENT</span></span>
+          <p>ADMIN PORTAL</p>
+        </div>
+        <div className="auth-copy">
+          <p className="panel-kicker">Secure access</p>
+          <h1>{title}</h1>
+        </div>
+        <div className="data-notice data-notice-error" role="alert">
+          <strong>Account access is blocked.</strong>
+          <span>{message}</span>
+        </div>
+        <button className="secondary-button" type="button" onClick={onSignOut}>
+          <LogOut size={15} aria-hidden="true" /> Sign out
+        </button>
+      </section>
+    </main>
+  )
+}
+
+function AppShell({ session, onSignOut, supabaseClient }) {
+  const [activePage, setActivePage] = useState('dashboard')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [dashboardSearch, setDashboardSearch] = useState('')
+  const [renewalMember, setRenewalMember] = useState(null)
+  const [enrollmentInquiry, setEnrollmentInquiry] = useState(null)
+  const currentPage = navigation.find((item) => item.id === activePage)
+  const email = session?.user?.email ?? 'Supabase setup'
+  const initials = email
+    .split('@')[0]
+    .split(/[._-]/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('')
+
+  function navigate(page) {
+    setActivePage(page)
+    setMenuOpen(false)
+    if (page === 'dashboard') {
+      setDashboardSearch('')
+    }
+  }
+
+  return (
+    <div className="app-shell min-h-screen">
+      {menuOpen && (
+        <button
+          className="sidebar-scrim"
+          type="button"
+          aria-label="Close navigation"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <aside className={`sidebar${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
+        <div className="brand-lockup">
+          <button
+            className="sidebar-close-button"
+            type="button"
+            aria-label="Close navigation"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+          <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
+          <span className="brand-name">GYM<span> MANAGEMENT</span></span>
+          <p>ADMIN PORTAL</p>
+        </div>
+
+        <div className="club-switcher">
+          <span className="club-avatar">G</span>
+          <span className="club-copy">
+            <strong>GYM Management</strong>
+            <small>{session ? 'Admin workspace' : 'Database setup needed'}</small>
+          </span>
+          <Activity size={15} aria-hidden="true" />
+        </div>
+
+        <div className="nav-caption">Workspace</div>
+        <nav className="primary-nav">
+          {navigation.map(({ id, label, icon: Icon }) => {
+            const available = [
+              'dashboard',
+              'members',
+              'inquiries',
+              'registration-qr',
+              'attendance',
+              'checkin-qr',
+              'plans',
+              'payments',
+              'expiry',
+              'reports',
+              'whatsapp',
+              'portal',
+            ].includes(id)
+            const active = activePage === id
+            return (
+              <button
+                className={`nav-item${active ? ' active' : ''}`}
+                key={id}
+                type="button"
+                disabled={!available}
+                aria-current={active ? 'page' : undefined}
+                title={available ? undefined : `${label} is not available yet`}
+                onClick={() => available && navigate(id)}
+              >
+                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>{label}</span>
+                {active && <span className="nav-current" aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-note">
+            <span className="sidebar-note-mark"><Activity size={15} aria-hidden="true" /></span>
+            <span><strong>Built for the floor</strong><small>Simple tools. Stronger clubs.</small></span>
+          </div>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <button
+            className="mobile-menu-button"
+            type="button"
+            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <div className="breadcrumb">
+            <span>GYM Management</span>
+            <span className="breadcrumb-slash">/</span>
+            <strong>{currentPage?.label}</strong>
+          </div>
+          <div className="topbar-tools">
+            {activePage === 'dashboard' && (
+              <label className="search-field">
+                <UsersRound size={16} aria-hidden="true" />
+                <input
+                  aria-label="Search member records"
+                  disabled={!supabaseClient}
+                  onChange={(event) => {
+                    setDashboardSearch(event.target.value)
+                    if (event.target.value) {
+                      setActivePage('members')
+                    }
+                  }}
+                  placeholder={supabaseClient ? 'Search name, roll, phone, or email' : 'Connect Supabase to search'}
+                  type="search"
+                  value={dashboardSearch}
+                />
+              </label>
+            )}
+            <span className="topbar-divider" />
+            {session && (
+              <button className="sign-out-button" type="button" onClick={onSignOut} aria-label="Sign out">
+                <LogOut size={16} aria-hidden="true" />
+              </button>
+            )}
+            <div className="admin-profile">
+              <span className="profile-avatar">{initials || 'GY'}</span>
+              <span className="admin-name">{email}<small>{session ? 'Club admin' : 'Not connected'}</small></span>
+            </div>
+          </div>
+        </header>
+
+        {activePage === 'dashboard' ? (
+          <DashboardPage supabase={supabaseClient} />
+        ) : activePage === 'members' ? (
+          <MembersPage
+            key={`members-${dashboardSearch}`}
+            adminUserId={session?.user?.id}
+            initialSearch={dashboardSearch}
+            onRegistrationHandled={() => setEnrollmentInquiry(null)}
+            onRenewalHandled={setRenewalMember}
+            registrationInquiry={enrollmentInquiry}
+            renewalMember={renewalMember}
+            supabase={supabaseClient}
+          />
+        ) : activePage === 'inquiries' ? (
+          <MemberInquiriesPage
+            onEnroll={(inquiry) => {
+              setEnrollmentInquiry(inquiry)
+              setDashboardSearch('')
+              navigate('members')
+            }}
+            supabase={supabaseClient}
+            userId={session?.user?.id}
+          />
+        ) : activePage === 'registration-qr' ? (
+          <RegistrationQrPage supabase={supabaseClient} userId={session?.user?.id} />
+        ) : activePage === 'attendance' ? (
+          <AttendancePage supabase={supabaseClient} />
+        ) : activePage === 'checkin-qr' ? (
+          <CheckInQrPage supabase={supabaseClient} />
+        ) : activePage === 'plans' ? (
+          <MembershipPlansPage supabase={supabaseClient} />
+        ) : activePage === 'payments' ? (
+          <PaymentsPage supabase={supabaseClient} />
+        ) : activePage === 'expiry' ? (
+          <ExpiryManagementPage
+            onRenew={(member) => {
+              setRenewalMember(member)
+              setDashboardSearch('')
+              navigate('members')
+            }}
+            supabase={supabaseClient}
+          />
+        ) : activePage === 'whatsapp' ? (
+          <WhatsAppNotificationsPage supabase={supabaseClient} userId={session?.user?.id} />
+        ) : activePage === 'portal' ? (
+          <div className="dashboard-content portal-admin-page">
+            <section className="welcome-row" aria-labelledby="portal-admin-heading">
+              <div>
+                <p className="panel-kicker">Member access</p>
+                <h1 id="portal-admin-heading">Member portal</h1>
+                <p className="welcome-subtitle">
+                  Members have a private sign-in and can only view their own gym records.
+                </p>
+              </div>
+            </section>
+            <section className="panel portal-admin-card">
+              <div className="portal-admin-icon"><UserRound size={19} aria-hidden="true" /></div>
+              <div>
+                <h2>Invite members from their profile</h2>
+                <p>
+                  Open Members, then use the portal action beside a member with an email address.
+                  Supabase sends the invitation; the linked account is restricted by row-level security.
+                </p>
+                <button
+                  className="primary-button"
+                  onClick={() => navigate('members')}
+                  type="button"
+                >
+                  Open members
+                </button>
+              </div>
+            </section>
+            <p className="member-portal-footnote">
+              Member sign-in uses the same secure sign-in page. The account role is checked after authentication;
+              members never receive the admin navigation.
+            </p>
+          </div>
+        ) : (
+          <ExcelReportsPage supabase={supabaseClient} />
+        )}
+
+        {activePage === 'dashboard' && (
+          <footer className="dashboard-footer dashboard-content">
+            <span><span className="footer-mark"><Dumbbell size={13} aria-hidden="true" /></span>GYM MANAGEMENT</span>
+            <span>Dashboard <span className="footer-divider">/</span> Live member records</span>
+          </footer>
+        )}
+      </main>
+    </div>
+  )
+}
+
+export default function App() {
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase))
+  const [session, setSession] = useState(null)
+  const [authError, setAuthError] = useState('')
+  const [adminCheck, setAdminCheck] = useState({ userId: null, status: 'checking', error: '' })
+  const [authSaving, setAuthSaving] = useState(false)
+  const [pathname, setPathname] = useState(() => window.location.pathname)
+  const adminUserId = session?.user?.id
+
+  useEffect(() => {
+    function updatePathname() {
+      setPathname(window.location.pathname)
+    }
+    window.addEventListener('popstate', updatePathname)
+    return () => window.removeEventListener('popstate', updatePathname)
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) {
+      return undefined
+    }
+
+    let cancelled = false
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setAuthError('')
+      if (!nextSession) {
+        setAdminCheck({ userId: null, status: 'checking', error: '' })
+      }
+    })
+
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (cancelled) {
+          return
+        }
+        if (error) {
+          setAuthError(error.message)
+        }
+        setSession(data.session)
+        setAuthLoading(false)
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setAuthError(error instanceof Error ? error.message : 'The Supabase session could not be read.')
+          setAuthLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase || !adminUserId) {
+      return undefined
+    }
+
+    let cancelled = false
+    supabase.rpc('is_gym_admin')
+      .then(({ data, error }) => {
+        if (cancelled) {
+          return
+        }
+        if (error) {
+          setAdminCheck({ userId: adminUserId, status: 'error', error: error.message })
+          return
+        }
+        if (data) {
+          setAdminCheck({ userId: adminUserId, status: 'allowed', error: '' })
+          return
+        }
+
+        return supabase
+          .from('members')
+          .select('id')
+          .eq('auth_user_id', adminUserId)
+          .maybeSingle()
+          .then(({ data: member, error: memberError }) => {
+            if (cancelled) {
+              return
+            }
+            if (memberError) {
+              setAdminCheck({ userId: adminUserId, status: 'error', error: memberError.message })
+              return
+            }
+            setAdminCheck({
+              userId: adminUserId,
+              status: member ? 'member' : 'denied',
+              error: '',
+            })
+          })
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setAdminCheck({
+            userId: adminUserId,
+            status: 'error',
+            error: error instanceof Error ? error.message : 'Admin access could not be verified.',
+          })
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [adminUserId])
+
+  async function signIn(email, password) {
+    if (!supabase) {
+      return { error: new Error(supabaseSetupMessage) }
+    }
+
+    setAuthSaving(true)
+    try {
+      return await supabase.auth.signInWithPassword({ email, password })
+    } finally {
+      setAuthSaving(false)
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) {
+      return
+    }
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) {
+        setAuthError(error.message)
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Sign-out failed.')
+    }
+  }
+
+  if (supabase && authLoading) {
+    return <AccessStatus title="Checking your session…" message="Waiting for Supabase authentication." onSignOut={signOut} />
+  }
+
+  if (pathname === '/join') {
+    return <SelfRegistrationPage supabase={supabase} />
+  }
+  if (pathname === '/check-in') {
+    return <PublicCheckInPage supabase={supabase} />
+  }
+
+  const currentAdminStatus =
+    adminCheck.userId === adminUserId ? adminCheck.status : 'checking'
+
+  if (supabase && session && currentAdminStatus === 'checking') {
+    return <AccessStatus title="Verifying admin access…" message="Confirming your account has gym administrator permissions." onSignOut={signOut} />
+  }
+
+  if (supabase && session && currentAdminStatus === 'member') {
+    return (
+      <MemberPortalPage
+        supabase={supabase}
+        userId={adminUserId}
+        onSignOut={signOut}
+      />
+    )
+  }
+
+  if (supabase && session && currentAdminStatus !== 'allowed') {
+    const message =
+      currentAdminStatus === 'denied'
+        ? 'This account is not linked to a gym member or administrator. Ask your gym administrator to send a portal invitation, or verify the admin account in public.gym_admins.'
+        : adminCheck.error || 'The database could not verify administrator access. Check the Supabase migration and try again.'
+    return (
+      <AccessStatus
+        title={currentAdminStatus === 'denied' ? 'Portal access required.' : 'Account access could not be verified.'}
+        message={message}
+        onSignOut={signOut}
+      />
+    )
+  }
+
+  if (!session && pathname === '/login') {
+    return (
+      <SignInScreen
+        authError={authError}
+        onSignIn={signIn}
+        saving={authSaving}
+        supabaseError={supabase ? '' : supabaseSetupMessage}
+      />
+    )
+  }
+
+  if (!session) {
+    return <PublicWebsitePage supabase={supabase} />
+  }
+
+  return <AppShell session={session} onSignOut={signOut} supabaseClient={supabase} />
+}

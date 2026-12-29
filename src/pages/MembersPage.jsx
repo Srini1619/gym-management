@@ -1,0 +1,893 @@
+import { useEffect, useState } from 'react'
+import { Edit3, Mail, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
+import {
+  addDays,
+  addMonths,
+  formatCurrency,
+  formatDate,
+  getMembershipStatus,
+  localDateISO,
+} from '../lib/membership'
+import '../Modules.css'
+
+const PAGE_SIZE = 50
+
+function createEmptyForm(registrationInquiry) {
+  const today = localDateISO()
+  return {
+    full_name: registrationInquiry?.full_name ?? '',
+    phone_number: registrationInquiry?.phone_number ?? '',
+    email: registrationInquiry?.email ?? '',
+    join_date: today,
+    membership_plan: registrationInquiry?.preferred_plan ?? '',
+    membership_start_date: registrationInquiry?.preferred_start_date ?? today,
+    membership_end_date: '',
+    membership_fees: '',
+  }
+}
+
+function getFormFromMember(member) {
+  return {
+    full_name: member.full_name,
+    phone_number: member.phone_number,
+    email: member.email ?? '',
+    join_date: member.join_date,
+    membership_plan: member.membership_plan,
+    membership_start_date: member.membership_start_date,
+    membership_end_date: member.membership_end_date,
+    membership_fees: String(member.membership_fees),
+  }
+}
+
+function statusLabel(status) {
+  return {
+    active: 'Active',
+    'expiring-soon': 'Expiring soon',
+    expired: 'Expired',
+    upcoming: 'Upcoming',
+  }[status]
+}
+
+function MemberForm({
+  adminUserId,
+  member,
+  onClose,
+  onSaved,
+  registrationInquiry,
+  renewal = false,
+  supabase,
+}) {
+  const [form, setForm] = useState(() =>
+    member ? getFormFromMember(member) : createEmptyForm(registrationInquiry),
+  )
+  const [plans, setPlans] = useState([])
+  const [plansState, setPlansState] = useState('loading')
+  const [plansError, setPlansError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [errorMessage, setErrorMessage] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadPlans() {
+      setPlansState('loading')
+      setPlansError('')
+
+      try {
+        const { data, error } = await supabase
+          .from('membership_plans')
+          .select('name,duration_months,price')
+          .order('duration_months', { ascending: true })
+        if (error) {
+          throw new Error(error.message)
+        }
+
+        const loadedPlans = data ?? []
+        if (!cancelled) {
+          setPlans(loadedPlans)
+          setPlansState('ready')
+          if (!member && loadedPlans.length > 0) {
+            const initialPlan =
+              loadedPlans.find((plan) => plan.name === registrationInquiry?.preferred_plan) ??
+              loadedPlans[0]
+            setForm((current) => ({
+              ...current,
+              membership_plan: initialPlan.name,
+              membership_end_date: addMonths(current.membership_start_date, initialPlan.duration_months),
+              membership_fees: String(initialPlan.price),
+            }))
+          } else if (renewal && member) {
+            const renewalPlan = loadedPlans.find((plan) => plan.name === member.membership_plan)
+            if (renewalPlan) {
+              const today = localDateISO()
+              const startDate = member.membership_end_date >= today
+                ? addDays(member.membership_end_date, 1)
+                : today
+              setForm((current) => ({
+                ...current,
+                membership_plan: renewalPlan.name,
+                membership_start_date: startDate,
+                membership_end_date: addMonths(startDate, renewalPlan.duration_months),
+                membership_fees: String(renewalPlan.price),
+              }))
+            }
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setPlansError(error instanceof Error ? error.message : 'Membership plans could not be loaded.')
+          setPlansState('error')
+        }
+      }
+    }
+
+    loadPlans()
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, member, renewal, registrationInquiry])
+
+  const selectedPlan = plans.find((plan) => plan.name === form.membership_plan)
+  const planOptions =
+    member && form.membership_plan && !plans.some((plan) => plan.name === form.membership_plan)
+      ? [...plans, { name: form.membership_plan, duration_months: null, price: null }]
+      : plans
+
+  function handleChange(event) {
+    const { name, value } = event.target
+    setForm((current) => {
+      const next = { ...current, [name]: value }
+      if (name === 'membership_plan' || name === 'membership_start_date') {
+        const nextPlan = plans.find((plan) => plan.name === next.membership_plan)
+        if (nextPlan?.duration_months) {
+          next.membership_end_date = addMonths(next.membership_start_date, nextPlan.duration_months)
+        }
+        if (name === 'membership_plan' && nextPlan) {
+          next.membership_fees = String(nextPlan.price)
+        }
+      }
+      return next
+    })
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setErrorMessage('')
+
+    if (form.membership_end_date < form.membership_start_date) {
+      setErrorMessage('The membership end date must be on or after the start date.')
+      return
+    }
+    if (plansState === 'loading') {
+      setErrorMessage('Wait for membership plans to finish loading.')
+      return
+    }
+    if (!member && plansState !== 'ready') {
+      setErrorMessage('Load membership plans before adding a member.')
+      return
+    }
+    if (renewal && plansState !== 'ready') {
+      setErrorMessage('Load membership plans before renewing this member.')
+      return
+    }
+    const selectedPlanChanged = !member || renewal || form.membership_plan !== member.membership_plan
+    if (
+      plansState === 'ready' &&
+      selectedPlanChanged &&
+      (!selectedPlan || Number(selectedPlan.price) <= 0)
+    ) {
+      setErrorMessage('Choose a membership plan with a configured price before saving.')
+      return
+    }
+
+    setSaving(true)
+    const payload = {
+      ...form,
+      full_name: form.full_name.trim(),
+      phone_number: form.phone_number.trim(),
+      email: form.email.trim() || null,
+      membership_fees: Number(form.membership_fees),
+    }
+
+    try {
+      const result = member
+        ? await supabase
+            .from('members')
+            .update(payload)
+            .eq('id', member.id)
+            .select()
+            .single()
+        : await supabase.from('members').insert(payload).select().single()
+
+      if (result.error) {
+        setErrorMessage(
+          result.error.code === '23505'
+            ? 'A unique roll number could not be assigned. Please try again.'
+            : result.error.message,
+        )
+        return
+      }
+
+      let approvalWarning = ''
+      let notificationMessage = ''
+      if (!member && registrationInquiry) {
+        try {
+          const { data: approvedInquiry, error: approvalError } = await supabase
+            .from('member_inquiries')
+            .update({
+              status: 'approved',
+              linked_member_id: result.data.id,
+              reviewed_by: adminUserId,
+              reviewed_at: new Date().toISOString(),
+            })
+            .eq('id', registrationInquiry.id)
+            .in('status', ['new', 'contacted'])
+            .select('id')
+            .maybeSingle()
+          if (approvalError) {
+            approvalWarning = approvalError.message
+          } else if (!approvedInquiry) {
+            approvalWarning = 'The inquiry was already reviewed and could not be marked approved.'
+          }
+        } catch (error) {
+          approvalWarning = error instanceof Error
+            ? error.message
+            : 'The inquiry could not be marked approved.'
+        }
+
+        try {
+          const { data, error: notificationError } = await supabase.functions.invoke(
+            'send-whatsapp-notification',
+            {
+              body: {
+                memberId: result.data.id,
+                templateKey: 'welcome',
+                inquiryId: registrationInquiry.id,
+              },
+            },
+          )
+          if (notificationError) {
+            throw new Error(notificationError.message)
+          }
+          if (data?.status === 'sent') {
+            notificationMessage = 'WhatsApp welcome message sent.'
+          } else if (data?.status === 'pending') {
+            notificationMessage = `WhatsApp welcome remains Pending. ${data.message || ''}`.trim()
+          } else {
+            notificationMessage = `WhatsApp welcome was not confirmed: ${data?.message || 'Unknown notification status.'}`
+          }
+        } catch (notificationError) {
+          notificationMessage = `WhatsApp welcome could not be queued: ${
+            notificationError instanceof Error
+              ? notificationError.message
+              : 'Unknown notification error.'
+          }`
+        }
+      }
+
+      onSaved(result.data, { approvalWarning, notificationMessage })
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'The member could not be saved.',
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) {
+          onClose()
+        }
+      }}
+    >
+      <section
+        className="member-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="member-dialog-title"
+      >
+        <div className="dialog-heading">
+          <div>
+            <p className="panel-kicker">
+              {renewal
+                ? 'Membership renewal'
+                : registrationInquiry
+                  ? 'Registration approval'
+                  : member
+                    ? 'Member details'
+                    : 'New record'}
+            </p>
+            <h2 id="member-dialog-title">
+              {renewal
+                ? 'Renew membership'
+                : registrationInquiry
+                  ? 'Enroll inquiry'
+                  : member
+                    ? 'Edit member'
+                    : 'Add a member'}
+            </h2>
+          </div>
+          <button
+            className="icon-button"
+            type="button"
+            aria-label="Close member form"
+            onClick={onClose}
+            disabled={saving}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <form className="member-form" onSubmit={handleSubmit}>
+          {registrationInquiry && (
+            <p className="form-hint form-field-wide">
+              Approving {registrationInquiry.full_name}'s request creates a member record through the admin workflow.
+              The inquiry is marked approved after the member is saved.
+            </p>
+          )}
+          <label className="form-field form-field-wide">
+            <span>Member name</span>
+            <input
+              autoFocus
+              autoComplete="name"
+              maxLength={120}
+              name="full_name"
+              onChange={handleChange}
+              required
+              value={form.full_name}
+            />
+          </label>
+          <label className="form-field">
+            <span>Phone number</span>
+            <input
+              autoComplete="tel"
+              maxLength={30}
+              minLength={7}
+              name="phone_number"
+              onChange={handleChange}
+              required
+              type="tel"
+              value={form.phone_number}
+            />
+          </label>
+          <label className="form-field">
+            <span>Email <small>Optional</small></span>
+            <input
+              autoComplete="email"
+              maxLength={254}
+              name="email"
+              onChange={handleChange}
+              type="email"
+              value={form.email}
+            />
+          </label>
+
+          <label className="form-field">
+            <span>Join date</span>
+            <input name="join_date" onChange={handleChange} required type="date" value={form.join_date} />
+          </label>
+          <label className="form-field">
+            <span>Membership plan</span>
+            <select
+              disabled={plansState === 'loading' || plansState === 'error'}
+              name="membership_plan"
+              onChange={handleChange}
+              required
+              value={form.membership_plan}
+            >
+              {!form.membership_plan && <option value="">Select a plan</option>}
+              {planOptions.map(({ name, price }) => (
+                <option key={name} value={name}>
+                  {price === null ? `${name} (plan unavailable)` : `${name} — ${formatCurrency(price)}`}
+                </option>
+              ))}
+            </select>
+          </label>
+          {plansError && (
+            <p className="form-error form-field-wide" role="alert">
+              Membership plans could not be loaded: {plansError}
+            </p>
+          )}
+          {plansState === 'ready' && plans.length === 0 && (
+            <p className="form-error form-field-wide" role="alert">
+              No membership plans exist yet. Configure them on the Membership Plans page.
+            </p>
+          )}
+
+          <label className="form-field">
+            <span>Membership start</span>
+            <input
+              name="membership_start_date"
+              onChange={handleChange}
+              required
+              type="date"
+              value={form.membership_start_date}
+            />
+          </label>
+          <label className="form-field">
+            <span>Membership end</span>
+            <input
+              min={form.membership_start_date}
+              name="membership_end_date"
+              onChange={handleChange}
+              required
+              type="date"
+              value={form.membership_end_date}
+            />
+          </label>
+
+          <p className="form-hint form-field-wide">
+            {renewal
+              ? 'The renewal starts after the current end date, or today if the membership has expired. The selected plan sets the new fee and end date.'
+              : 'Selecting a plan sets its current price and calculates the end date from its duration. You can adjust the dates and fee for this member.'}
+          </p>
+
+          <label className="form-field">
+            <span>Membership fee (₹)</span>
+            <input
+              aria-label="Membership fee in Indian rupees"
+              min="0"
+              name="membership_fees"
+              onChange={handleChange}
+              required
+              step="0.01"
+              type="number"
+              value={form.membership_fees}
+            />
+          </label>
+          <div className="roll-number-note form-field-wide">
+            <span>Roll number</span>
+            <strong>{member?.roll_number ?? 'Assigned automatically from 100'}</strong>
+          </div>
+          <p className="form-hint form-field-wide">
+            Payment status follows the current fee and recorded transactions. Record payments in Payments.
+          </p>
+
+          {errorMessage && <p className="form-error form-field-wide" role="alert">{errorMessage}</p>}
+
+          <div className="dialog-actions form-field-wide">
+            <button className="secondary-button" type="button" onClick={onClose} disabled={saving}>
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={
+                saving ||
+                plansState === 'loading' ||
+                ((!member || renewal) && plansState !== 'ready')
+              }
+            >
+              {saving ? 'Saving…' : renewal ? 'Save renewal' : member ? 'Save changes' : 'Add member'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+export default function MembersPage({
+  adminUserId,
+  supabase,
+  initialSearch = '',
+  onRegistrationHandled,
+  registrationInquiry = null,
+  renewalMember = null,
+  onRenewalHandled,
+}) {
+  const [members, setMembers] = useState([])
+  const [search, setSearch] = useState(initialSearch)
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [loadState, setLoadState] = useState(supabase ? 'loading' : 'unconfigured')
+  const [errorMessage, setErrorMessage] = useState('')
+  const [formMember, setFormMember] = useState(null)
+  const [showForm, setShowForm] = useState(() => Boolean(registrationInquiry))
+  const [deleteError, setDeleteError] = useState('')
+  const [portalMemberIds, setPortalMemberIds] = useState(() => new Set())
+  const [portalError, setPortalError] = useState('')
+  const [portalMessage, setPortalMessage] = useState('')
+  const [invitingMemberId, setInvitingMemberId] = useState(null)
+  const [registrationNotice, setRegistrationNotice] = useState('')
+  const today = localDateISO()
+
+  useEffect(() => {
+    if (!supabase) {
+      return undefined
+    }
+
+    let cancelled = false
+
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase.rpc('search_members', {
+          p_search: search.trim(),
+          p_limit: PAGE_SIZE,
+          p_offset: page * PAGE_SIZE,
+        })
+
+        if (cancelled) {
+          return
+        }
+        if (error) {
+          setErrorMessage(error.message)
+          setLoadState('error')
+          return
+        }
+
+        const loadedMembers = data ?? []
+        setMembers((current) =>
+          page === 0 ? loadedMembers : [...current, ...loadedMembers],
+        )
+        setHasMore(loadedMembers.length === PAGE_SIZE)
+        if (loadedMembers.length > 0) {
+          const { data: portalLinks, error: portalLinksError } = await supabase
+            .from('members')
+            .select('id,auth_user_id')
+            .in('id', loadedMembers.map((member) => member.id))
+          if (cancelled) {
+            return
+          }
+          if (portalLinksError) {
+            setPortalError(portalLinksError.message)
+          } else {
+            setPortalError('')
+            setPortalMemberIds((current) => {
+              const next = page === 0 ? new Set() : new Set(current)
+              for (const link of portalLinks ?? []) {
+                if (link.auth_user_id) {
+                  next.add(link.id)
+                } else {
+                  next.delete(link.id)
+                }
+              }
+              return next
+            })
+          }
+        } else if (page === 0) {
+          setPortalMemberIds(new Set())
+          setPortalError('')
+        }
+        setLoadState('ready')
+      } catch (error) {
+        if (!cancelled) {
+          setErrorMessage(
+            error instanceof Error ? error.message : 'Member records could not be loaded.',
+          )
+          setLoadState('error')
+        }
+      }
+    }, 180)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [supabase, search, page, refreshKey])
+
+  function openAddForm() {
+    setFormMember(null)
+    setRegistrationNotice('')
+    setShowForm(true)
+    onRenewalHandled?.(null)
+  }
+
+  function closeForm() {
+    setShowForm(false)
+    setFormMember(null)
+    onRenewalHandled?.(null)
+    onRegistrationHandled?.()
+  }
+
+  function handleSaved(_member, { approvalWarning = '', notificationMessage = '' } = {}) {
+    const approvalMessage = approvalWarning
+      ? `Member was created, but the inquiry approval status could not be updated: ${approvalWarning}`
+      : 'Inquiry approved and member record created.'
+    setRegistrationNotice(
+      registrationInquiry
+        ? [approvalMessage, notificationMessage].filter(Boolean).join(' ')
+        : '',
+    )
+    closeForm()
+    setLoadState('loading')
+    setPage(0)
+    setRefreshKey((current) => current + 1)
+  }
+
+  async function deleteMember(member) {
+    if (!window.confirm(`Delete ${member.full_name} (${member.roll_number})? This cannot be undone.`)) {
+      return
+    }
+
+    setDeleteError('')
+    setLoadState('loading')
+    try {
+      const { error } = await supabase.from('members').delete().eq('id', member.id)
+      if (error) {
+        setDeleteError(error.message)
+        setLoadState('ready')
+        return
+      }
+      setPage(0)
+      setRefreshKey((current) => current + 1)
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : 'The member could not be deleted.',
+      )
+      setLoadState('ready')
+    }
+  }
+
+  async function inviteToPortal(member) {
+    if (!member.email) {
+      setPortalError(`${member.full_name} needs an email address before a portal invitation can be sent.`)
+      return
+    }
+    if (portalMemberIds.has(member.id)) {
+      return
+    }
+    if (!window.confirm(`Send a member portal invitation to ${member.email}? Supabase will email the sign-in link.`)) {
+      return
+    }
+
+    setPortalError('')
+    setPortalMessage('')
+    setInvitingMemberId(member.id)
+    try {
+      const { data, error } = await supabase.functions.invoke('invite-member-portal', {
+        body: { memberId: member.id },
+      })
+      if (error) {
+        throw new Error(error.message)
+      }
+      if (!data?.success) {
+        throw new Error(data?.error || 'The member invitation was not confirmed.')
+      }
+      setPortalMemberIds((current) => new Set(current).add(member.id))
+      setPortalMessage(data.message || `Invitation sent to ${member.email}.`)
+    } catch (error) {
+      setPortalError(
+        error instanceof Error ? error.message : 'The member portal invitation could not be sent.',
+      )
+    } finally {
+      setInvitingMemberId(null)
+    }
+  }
+
+  return (
+    <div className="dashboard-content members-page">
+      <section className="welcome-row members-welcome" aria-labelledby="members-heading">
+        <div>
+          <p className="panel-kicker">Your member directory</p>
+          <h1 id="members-heading">Members</h1>
+          <p className="welcome-subtitle">Manage member details and membership dates.</p>
+        </div>
+        <button
+          className="primary-button add-member-button"
+          type="button"
+          onClick={openAddForm}
+          disabled={!supabase || loadState !== 'ready'}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Add member
+        </button>
+      </section>
+
+      {!supabase && (
+        <div className="data-notice" role="status">
+          <strong>Member management needs a Supabase connection.</strong>
+          <span>Configure the project URL and public key, then apply the database migration to enable member records.</span>
+        </div>
+      )}
+      {errorMessage && (
+        <div className="data-notice data-notice-error" role="alert">
+          <strong>Member records could not be loaded.</strong>
+          <span>{errorMessage}</span>
+        </div>
+      )}
+      {deleteError && (
+        <div className="data-notice data-notice-error" role="alert">
+          <strong>The member could not be deleted.</strong>
+          <span>{deleteError}</span>
+        </div>
+      )}
+      {portalError && (
+        <div className="data-notice data-notice-error" role="alert">
+          <strong>Member portal invitation is unavailable.</strong>
+          <span>{portalError}</span>
+        </div>
+      )}
+      {portalMessage && (
+        <div className="data-notice" role="status">
+          <strong>{portalMessage}</strong>
+        </div>
+      )}
+      {registrationNotice && (
+        <div
+          className={`data-notice${
+            registrationNotice.startsWith('Member was created') ||
+            registrationNotice.includes('Pending') ||
+            registrationNotice.includes('could not be queued') ||
+            registrationNotice.includes('not confirmed')
+              ? ' data-notice-error'
+              : ''
+          }`}
+          role="status"
+        >
+          <strong>{registrationNotice}</strong>
+        </div>
+      )}
+
+      <section className="panel members-panel" aria-label="Member records">
+        <div className="members-toolbar">
+          <div className="members-count">
+            <span className="members-count-icon"><UsersRound size={17} aria-hidden="true" /></span>
+            <span>
+              <strong>{loadState === 'ready' ? members.length : '—'}</strong>
+              <small>{members.length === 1 ? 'member shown' : 'members shown'}</small>
+            </span>
+          </div>
+          <label className="member-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              aria-label="Search members by name, roll number, phone, or email"
+              disabled={!supabase}
+              maxLength={100}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(0)
+                setErrorMessage('')
+                if (supabase) {
+                  setLoadState('loading')
+                }
+              }}
+              placeholder="Search name, roll number, phone, or email"
+              type="search"
+              value={search}
+            />
+          </label>
+        </div>
+
+        <div className="members-table-wrap">
+          <table className="members-table">
+            <thead>
+              <tr>
+                <th scope="col">Member</th>
+                <th scope="col">Plan</th>
+                <th scope="col">Membership ends</th>
+                <th scope="col">Status</th>
+                <th scope="col">Fee</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member) => {
+                const status = getMembershipStatus(member, today)
+                return (
+                  <tr key={member.id}>
+                    <td>
+                      <div className="table-member">
+                        <span className="member-initials" aria-hidden="true">
+                          {member.full_name.trim().slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="table-member-copy">
+                          <strong>{member.full_name}</strong>
+                          <small>{member.roll_number} · {member.phone_number}</small>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="table-plan">
+                      <strong>{member.membership_plan}</strong>
+                      <small>Since {formatDate(member.membership_start_date)}</small>
+                    </td>
+                    <td>{formatDate(member.membership_end_date)}</td>
+                    <td><span className={`membership-status status-${status}`}>
+                      <span className="status-dot" />{statusLabel(status)}
+                    </span></td>
+                    <td>
+                      <span className="table-fee">{formatCurrency(member.membership_fees)}</span>
+                      <small className={`payment-state payment-${member.payment_status}`}>
+                        {member.payment_status === 'paid' ? 'Paid' : 'Pending'}
+                      </small>
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        {portalMemberIds.has(member.id) ? (
+                          <span className="portal-linked-label" title="This member has a linked portal account">
+                            Portal linked
+                          </span>
+                        ) : (
+                          <button
+                            className="icon-button portal-invite-action"
+                            type="button"
+                            aria-label={`Invite ${member.full_name} to the member portal`}
+                            disabled={invitingMemberId === member.id || !member.email}
+                            title={member.email ? 'Send member portal invitation' : 'Add an email address before inviting'}
+                            onClick={() => inviteToPortal(member)}
+                          >
+                            <Mail size={15} aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          className="icon-button"
+                          type="button"
+                          aria-label={`Edit ${member.full_name}`}
+                          onClick={() => {
+                            setFormMember(member)
+                            setShowForm(true)
+                          }}
+                        >
+                          <Edit3 size={15} aria-hidden="true" />
+                        </button>
+                        <button
+                          className="icon-button delete-action"
+                          type="button"
+                          aria-label={`Delete ${member.full_name}`}
+                          onClick={() => deleteMember(member)}
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        {loadState === 'loading' && <p className="table-message">Loading member records…</p>}
+        {loadState === 'ready' && members.length === 0 && (
+          <p className="table-message">
+            {search ? `No members match “${search}”.` : 'No members yet. Add a member to get started.'}
+          </p>
+        )}
+        {loadState === 'unconfigured' && (
+          <p className="table-message">Connect Supabase to load member records.</p>
+        )}
+        {loadState === 'error' && (
+          <p className="table-message table-message-error">Resolve the database error above to load this list.</p>
+        )}
+
+        {hasMore && loadState === 'ready' && (
+          <div className="members-load-more">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setLoadState('loading')
+                setPage((current) => current + 1)
+              }}
+            >
+              Load more members
+            </button>
+          </div>
+        )}
+      </section>
+
+      {(showForm || renewalMember) && supabase && (
+        <MemberForm
+          key={
+            renewalMember
+              ? `renewal-${renewalMember.id}`
+              : registrationInquiry
+                ? `registration-${registrationInquiry.id}`
+                : formMember?.id ?? 'new-member'
+          }
+          adminUserId={adminUserId}
+          member={renewalMember ?? formMember}
+          onClose={closeForm}
+          onSaved={handleSaved}
+          registrationInquiry={registrationInquiry}
+          renewal={Boolean(renewalMember)}
+          supabase={supabase}
+        />
+      )}
+    </div>
+  )
+}

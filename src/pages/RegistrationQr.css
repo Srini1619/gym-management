@@ -1,0 +1,368 @@
+.registration-qr-page {
+  min-height: calc(100vh - 68px);
+}
+
+.registration-qr-welcome {
+  align-items: center;
+}
+
+.registration-qr-welcome h1 {
+  margin: 0;
+  color: var(--color-cream);
+  font-size: clamp(25px, 2.25vw, 33px);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1.17;
+}
+
+.registration-qr-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #d4c68f;
+  font-size: 9px;
+}
+
+.registration-qr-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
+  gap: 13px;
+}
+
+.registration-qr-config,
+.registration-qr-instructions {
+  min-width: 0;
+  padding: 19px;
+}
+
+.registration-qr-panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.registration-qr-icon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border: 1px solid #4b422c;
+  color: var(--color-gold);
+  background: #201d13;
+}
+
+.registration-qr-panel-heading .panel-kicker {
+  margin: 0 0 4px;
+}
+
+.registration-qr-panel-heading h2,
+.registration-qr-instructions h2 {
+  margin: 0;
+  color: var(--color-cream);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.registration-qr-copy,
+.registration-qr-instructions li {
+  color: #929286;
+  font-size: 9px;
+  line-height: 1.7;
+}
+
+.registration-qr-copy {
+  max-width: 560px;
+  margin: 13px 0;
+}
+
+.registration-qr-copy code {
+  color: #ddc883;
+}
+
+.registration-qr-url-form {
+  display: grid;
+  gap: 9px;
+}
+
+.registration-qr-url-form .form-field {
+  max-width: 570px;
+}
+
+.registration-qr-hint {
+  color: #85867a;
+  font-size: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.registration-qr-url-form .primary-button {
+  justify-self: start;
+  min-height: 33px;
+}
+
+.registration-qr-preview {
+  display: flex;
+  max-width: 570px;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 12px;
+  border: 1px solid #343127;
+  background: #10110e;
+}
+
+.registration-qr-preview img,
+.registration-qr-placeholder {
+  display: grid;
+  width: 108px;
+  height: 108px;
+  flex: 0 0 108px;
+  place-items: center;
+  padding: 7px;
+  background: #fffdf5;
+}
+
+.registration-qr-preview > div:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.registration-qr-preview > div:last-child span,
+.registration-qr-target span {
+  color: #838478;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.registration-qr-preview > div:last-child strong,
+.registration-qr-target strong {
+  color: #d8c783;
+  font-size: 10px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.registration-qr-placeholder {
+  color: #695936;
+}
+
+.registration-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+
+.registration-qr-actions .primary-button,
+.registration-qr-actions .secondary-button {
+  min-height: 34px;
+}
+
+.registration-qr-actions a[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.registration-qr-error {
+  margin: 13px 0 0;
+  color: #df9b8f;
+  font-size: 9px;
+}
+
+.registration-qr-instructions {
+  align-self: start;
+}
+
+.registration-qr-instructions > .panel-kicker {
+  margin: 1px 0 7px;
+}
+
+.registration-qr-instructions h2 {
+  max-width: 280px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 27px;
+  line-height: 1.05;
+}
+
+.registration-qr-instructions ul {
+  display: grid;
+  gap: 11px;
+  margin: 16px 0 20px;
+  padding-left: 18px;
+}
+
+.registration-qr-instructions li::marker {
+  color: var(--color-gold-muted);
+}
+
+.registration-qr-target {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid #343127;
+  background: #10110e;
+}
+
+.registration-poster {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .registration-qr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .registration-qr-instructions {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: 0 18px;
+  }
+
+  .registration-qr-instructions > .panel-kicker,
+  .registration-qr-instructions h2 {
+    grid-column: 1;
+  }
+
+  .registration-qr-instructions ul {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 0;
+  }
+
+  .registration-qr-target {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .registration-qr-welcome {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .registration-qr-config,
+  .registration-qr-instructions {
+    padding: 14px;
+  }
+
+  .registration-qr-instructions {
+    display: block;
+  }
+
+  .registration-qr-instructions ul {
+    margin-top: 14px;
+  }
+
+  .registration-qr-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .registration-qr-actions > * {
+    justify-content: center;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 18mm;
+  }
+
+  html,
+  body {
+    min-width: 0;
+    background: #fff;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .registration-poster,
+  .registration-poster * {
+    visibility: visible !important;
+  }
+
+  .registration-poster {
+    position: fixed;
+    inset: 12mm;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 14px;
+    padding: 20mm 12mm;
+    border: 2px solid #b49750;
+    color: #17160f;
+    background: #fffdf5;
+    text-align: center;
+  }
+
+  .poster-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #17160f;
+    font-size: 15pt;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+  }
+
+  .poster-brand svg {
+    color: #9a7b35;
+  }
+
+  .poster-rule {
+    width: 55mm;
+    height: 2px;
+    background: #b49750;
+  }
+
+  .registration-poster h1 {
+    margin: 0;
+    color: #17160f;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 44pt;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .registration-poster p {
+    margin: 0 0 5mm;
+    color: #514a37;
+    font-size: 13pt;
+  }
+
+  .registration-poster img {
+    width: 75mm;
+    height: 75mm;
+    padding: 5mm;
+    background: #fffdf5;
+  }
+
+  .registration-poster strong {
+    max-width: 145mm;
+    color: #40371f;
+    font-size: 9pt;
+    overflow-wrap: anywhere;
+  }
+
+  .registration-poster > span:last-child {
+    margin-top: 5mm;
+    color: #514a37;
+    font-size: 10pt;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .registration-qr-page * {
+    scroll-behavior: auto;
+  }
+}
