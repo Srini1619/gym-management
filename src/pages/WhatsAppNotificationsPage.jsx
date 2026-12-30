@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MessageSquareText, Send, ShieldCheck } from 'lucide-react'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
-import { WHATSAPP_TEMPLATES, whatsappTemplateLabel } from '../lib/whatsapp'
+import {
+  WHATSAPP_TEMPLATES,
+  whatsappFunctionErrorMessage,
+  whatsappTemplateLabel,
+} from '../lib/whatsapp'
 import '../Modules.css'
 
 const LOG_COLUMNS =
@@ -229,7 +233,7 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
         },
       })
       if (error) {
-        throw new Error(error.message)
+        throw new Error(await whatsappFunctionErrorMessage(error))
       }
       if (data?.status === 'sent' || data?.success === true) {
         setSendMessage(`WhatsApp accepted the message for ${selectedMember.full_name}.`)

@@ -164,14 +164,15 @@ member is routed to the separate portal and can set a sign-in password there.
 The app checks admin status first and otherwise checks for that user's linked
 member record. Row-level security independently restricts member reads.
 
-To enable WhatsApp sends, set these secrets on the Supabase project, then
-redeploy the send function if you change function code:
+The deployed `send-whatsapp` function reads `WHATSAPP_TOKEN` and
+`WHATSAPP_PHONE_NUMBER_ID` from Supabase Edge Function secrets and calls Graph
+API v25.0. Set the secrets on the Supabase project; do not add them to Vite or
+frontend code:
 
 ```powershell
 supabase secrets set `
-  WHATSAPP_ACCESS_TOKEN="YOUR_SERVER_SIDE_CLOUD_API_TOKEN" `
-  WHATSAPP_PHONE_NUMBER_ID="YOUR_WHATSAPP_PHONE_NUMBER_ID" `
-  WHATSAPP_API_VERSION="vXX.X"
+  WHATSAPP_TOKEN="YOUR_SERVER_SIDE_CLOUD_API_TOKEN" `
+  WHATSAPP_PHONE_NUMBER_ID="YOUR_WHATSAPP_PHONE_NUMBER_ID"
 ```
 
 Never put WhatsApp credentials, the Supabase service-role key, or other
@@ -212,23 +213,12 @@ Deploy that function from its source project before expecting WhatsApp messages
 to send. The `/join` page calls it as a best-effort operation; a missing or
 failing function does not undo the saved inquiry.
 
-Set WhatsApp Business Cloud API secrets in the Supabase project, not in Vite or
-browser code. Replace the example values with credentials from Meta’s
-WhatsApp Business setup:
-
-```powershell
-supabase secrets set `
-  WHATSAPP_ACCESS_TOKEN="YOUR_SERVER_SIDE_CLOUD_API_TOKEN" `
-  WHATSAPP_PHONE_NUMBER_ID="YOUR_WHATSAPP_PHONE_NUMBER_ID" `
-  WHATSAPP_API_VERSION="vXX.X"
-```
-
-Redeploy both functions after changing Edge Function code. Never place the
-access token, service-role key, or other privileged secrets in `.env.local`, a
-`VITE_` variable, or frontend code. The registration endpoint allows one send
-per inquiry and at most three WhatsApp registration attempts per phone number
-per hour. Before public launch, add CAPTCHA or an equivalent anti-automation
-challenge and monitor provider limits.
+The Edge Function source is maintained outside this checkout, so deploy code
+changes from that source project. If the function returns HTTP 401, inspect its
+response body or Supabase function logs; a Meta authentication error commonly
+means `WHATSAPP_TOKEN` is missing, expired, or lacks WhatsApp messaging access.
+Never place the token, service-role key, or other privileged secrets in
+`.env.local`, a `VITE_` variable, or frontend code.
 
 In **Admin → Registration QR**, save the deployed HTTPS site origin before
 printing a production poster. The QR points to that origin plus `/join`; local

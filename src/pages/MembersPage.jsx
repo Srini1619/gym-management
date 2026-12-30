@@ -9,6 +9,7 @@ import {
   localDateISO,
 } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
+import { whatsappFunctionErrorMessage } from '../lib/whatsapp'
 import '../Modules.css'
 
 const PAGE_SIZE = 50
@@ -249,7 +250,7 @@ function MemberForm({
             },
           })
           if (notificationError) {
-            throw new Error(notificationError.message)
+            throw new Error(await whatsappFunctionErrorMessage(notificationError))
           }
           if (data?.status === 'sent' || data?.success === true) {
             notificationMessage = 'WhatsApp welcome message sent.'

@@ -35,3 +35,46 @@ export function whatsappTemplateLabel(templateKey) {
   return WHATSAPP_TEMPLATES.find((template) => template.key === templateKey)?.label
     ?? templateKey
 }
+
+export async function whatsappFunctionErrorMessage(error) {
+  const fallback = error instanceof Error && error.message
+    ? error.message
+    : 'The WhatsApp request failed.'
+  const context = error && typeof error === 'object' ? error.context : null
+  if (!context || typeof context.clone !== 'function') {
+    return fallback
+  }
+
+  const status = Number.isInteger(context.status) ? `HTTP ${context.status}` : 'HTTP error'
+  let responseText
+  try {
+    responseText = await context.clone().text()
+  } catch {
+    return `${status}: ${fallback}`
+  }
+  if (!responseText.trim()) {
+    return `${status}: ${fallback}`
+  }
+
+  let responseBody
+  try {
+    responseBody = JSON.parse(responseText)
+  } catch {
+    return `${status}: ${responseText.slice(0, 500)}`
+  }
+
+  const responseError = responseBody && typeof responseBody === 'object'
+    ? responseBody.error
+    : null
+  const message = typeof responseError === 'string'
+    ? responseError
+    : responseError && typeof responseError === 'object'
+      ? responseError.message
+      : responseBody?.message
+
+  return `${status}: ${
+    typeof message === 'string' && message.trim()
+      ? message.slice(0, 500)
+      : fallback
+  }`
+}
