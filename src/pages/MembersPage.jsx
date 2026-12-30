@@ -673,10 +673,14 @@ export default function MembersPage({
     setInvitingMemberId(member.id)
     try {
       const { data, error } = await supabase.functions.invoke('invite-member-portal', {
-        body: { memberId: member.id },
+        body: {
+          memberId: member.id,
+          redirectTo: `${window.location.origin}/member-login`,
+        },
       })
       if (error) {
-        throw new Error(error.message)
+        const message = await whatsappFunctionErrorMessage(error)
+        throw new Error(message)
       }
       if (!data?.success) {
         throw new Error(data?.error || 'The member invitation was not confirmed.')
@@ -709,7 +713,10 @@ export default function MembersPage({
         },
       })
       if (error || !data?.actionLink) {
-        throw new Error(data?.error || error?.message || 'Could not generate instant activation link.')
+        const message = error
+          ? await whatsappFunctionErrorMessage(error)
+          : data?.error || 'Could not generate instant activation link.'
+        throw new Error(message)
       }
       setPortalMemberIds((current) => new Set(current).add(member.id))
       setActivationModal({

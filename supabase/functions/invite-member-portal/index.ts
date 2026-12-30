@@ -12,6 +12,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function resolveRedirectUrl(rawRedirect: unknown) {
+  if (typeof rawRedirect === 'string' && rawRedirect.trim()) {
+    try {
+      const parsed = new URL(rawRedirect.trim())
+      const isAllowed =
+        parsed.protocol === 'https:' ||
+        (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname))
+      if (isAllowed && parsed.pathname === '/member-login') {
+        return `${parsed.origin}/member-login?mode=set-password`
+      }
+    } catch {
+      // fall through
+    }
+  }
+  const configured = Deno.env.get('MEMBER_PORTAL_REDIRECT_URL')?.trim() ?? ''
+  if (configured) {
+    try {
+      const base = new URL(configured)
+      return `${base.origin}/member-login?mode=set-password`
+    } catch {
+      return configured
+    }
+  }
+  return ''
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -37,7 +63,7 @@ Deno.serve(async (request) => {
       throw new HttpError(400, 'Choose a valid member record.')
     }
 
-    const redirectTo = Deno.env.get('MEMBER_PORTAL_REDIRECT_URL')
+    const redirectTo = resolveRedirectUrl(payload.redirectTo)
     if (!redirectTo) {
       throw new HttpError(503, 'Set MEMBER_PORTAL_REDIRECT_URL before sending member invitations.')
     }
