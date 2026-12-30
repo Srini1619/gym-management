@@ -330,7 +330,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
         </header>
 
         {activePage === 'dashboard' ? (
-          <DashboardPage supabase={supabaseClient} />
+          <DashboardPage onNavigate={navigate} supabase={supabaseClient} />
         ) : activePage === 'members' ? (
           <MembersPage
             key={`members-${dashboardSearch}`}

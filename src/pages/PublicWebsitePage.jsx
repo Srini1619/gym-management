@@ -280,6 +280,38 @@ export default function PublicWebsitePage({ supabase }) {
     }
   }, [supabase])
 
+  useEffect(() => {
+    const sections = [...document.querySelectorAll('.public-site .public-reveal')]
+    if (sections.length === 0) {
+      return undefined
+    }
+
+    const showAll = () => sections.forEach((section) => section.classList.add('is-visible'))
+    if (
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !('IntersectionObserver' in window)
+    ) {
+      showAll()
+      return undefined
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible')
+          observer.unobserve(entry.target)
+        }
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -36px 0px' })
+
+    for (const section of sections) {
+      section.classList.add('reveal-ready')
+      observer.observe(section)
+    }
+
+    return () => observer.disconnect()
+  }, [])
+
   function closeMenu() {
     setMenuOpen(false)
   }
@@ -316,7 +348,10 @@ export default function PublicWebsitePage({ supabase }) {
         <section className="public-hero" id="home">
           <div className="public-hero-content">
             <p className="public-eyebrow"><span />Built for the work that moves you</p>
-            <h1>Make strength<br />part of your <em>story.</em></h1>
+            <h1 className="public-hero-title">
+              <span className="public-hero-line">Make strength</span>
+              <span className="public-hero-line">part of your <em>story.</em></span>
+            </h1>
             <p className="public-hero-copy">
               A focused training floor, thoughtful coaching, and a community that keeps showing up.
               Start where you are. Build from there.
@@ -341,16 +376,29 @@ export default function PublicWebsitePage({ supabase }) {
             <div className="public-art-cross public-art-cross-horizontal" />
             <div className="public-art-cross public-art-cross-vertical" />
             <div className="public-art-emblem"><Dumbbell size={57} strokeWidth={1.15} /></div>
+            <div className="public-art-badge public-art-badge-power">
+              <span>POWER</span><strong>BUILT DAILY</strong>
+            </div>
+            <div className="public-art-badge public-art-badge-focus">
+              <span>FOCUS</span><strong>YOUR OWN PACE</strong>
+            </div>
             <span className="public-art-word">FORM<br />FOLLOWS<br />EFFORT</span>
             <span className="public-art-side">STRENGTH / CONDITIONING / COMMUNITY</span>
             <span className="public-art-caption">A PLACE TO PUT IN THE WORK</span>
           </div>
+          <div className="public-hero-ticker" aria-label="Live motion, train with intent">
+            <span className="public-live-dot" aria-hidden="true" />
+            <span className="public-ticker-copy"><strong>LIVE MOTION</strong><small>Train with intent</small></span>
+            <svg viewBox="0 0 140 24" aria-hidden="true">
+              <path d="M1 12h30l7-7 9 14 11-18 11 23 10-13h20l6-6 8 12 8-5h18" />
+            </svg>
+          </div>
           <a className="public-scroll-cue" href="#highlights" aria-label="Scroll to gym highlights">
-            <span />Explore the floor
+            <span>Scroll</span><ArrowDownRight size={14} aria-hidden="true" />
           </a>
         </section>
 
-        <section className="public-highlights" id="highlights" aria-label="Gym highlights">
+        <section className="public-highlights public-reveal" id="highlights" aria-label="Gym highlights">
           <div className="public-highlight">
             <Dumbbell size={18} aria-hidden="true" />
             <div><strong>Equipment that works</strong><span>Tools for strength at every level.</span></div>
@@ -369,7 +417,7 @@ export default function PublicWebsitePage({ supabase }) {
           </div>
         </section>
 
-        <section className="public-about public-section" id="about">
+        <section className="public-about public-section public-reveal" id="about">
           <div className="public-section-label">
             <span>01</span>
             <span>About the gym</span>
@@ -400,7 +448,7 @@ export default function PublicWebsitePage({ supabase }) {
           </div>
         </section>
 
-        <section className="public-plans public-section" id="plans">
+        <section className="public-plans public-section public-reveal" id="plans">
           <div className="public-section-label">
             <span>02</span>
             <span>Membership</span>
@@ -459,7 +507,7 @@ export default function PublicWebsitePage({ supabase }) {
           </p>
         </section>
 
-        <section className="public-facilities public-section" id="facilities">
+        <section className="public-facilities public-section public-reveal" id="facilities">
           <div className="public-section-label">
             <span>03</span>
             <span>On the floor</span>
@@ -483,7 +531,7 @@ export default function PublicWebsitePage({ supabase }) {
           </div>
         </section>
 
-        <section className="public-registration public-section" id="registration">
+        <section className="public-registration public-section public-reveal" id="registration">
           <div className="public-section-label">
             <span>04</span>
             <span>Start here</span>
@@ -518,7 +566,7 @@ export default function PublicWebsitePage({ supabase }) {
           </div>
         </section>
 
-        <section className="public-contact public-section" id="contact">
+        <section className="public-contact public-section public-reveal" id="contact">
           <div className="public-section-label">
             <span>05</span>
             <span>Find us</span>

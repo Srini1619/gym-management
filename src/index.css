@@ -6,26 +6,29 @@
 
 :root {
   font-family: 'Manrope Variable', 'Segoe UI', sans-serif;
-  color: #eeeadd;
-  background: #0b0c0a;
+  color: #f1f5f9;
+  background: #121214;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --color-canvas: #0b0c0a;
-  --color-sidebar: #10110e;
-  --color-panel: #13140f;
-  --color-panel-raised: #191a14;
-  --color-rule: #282920;
-  --color-gold: #d8b764;
-  --color-gold-muted: #a58a4d;
-  --color-cream: #eeeadd;
-  --color-secondary: #9a9a8e;
-  --color-subtle: #74756a;
-  --color-green: #88a883;
-  --color-yellow: #d7b562;
-  --color-red: #d16f61;
+  --color-canvas: #121214;
+  --color-sidebar: #151518;
+  --color-panel: #1a1a1e;
+  --color-panel-raised: #202025;
+  --color-rule: rgb(241 245 249 / 8%);
+  --color-primary: #e63946;
+  --color-primary-hover: #ff4d5a;
+  --color-primary-tint: rgb(230 57 70 / 14%);
+  --color-gold: var(--color-primary);
+  --color-gold-muted: var(--color-primary-hover);
+  --color-cream: #f1f5f9;
+  --color-secondary: #94a3b8;
+  --color-subtle: #64748b;
+  --color-green: #34d399;
+  --color-yellow: #f59e0b;
+  --color-red: #e63946;
 
   font-optical-sizing: auto;
 }
@@ -35,7 +38,7 @@
 }
 
 html {
-  scrollbar-color: #695936 #11120f;
+  scrollbar-color: #8b3039 #121214;
   scrollbar-width: thin;
 }
 
@@ -45,22 +48,24 @@ html {
 }
 
 *::-webkit-scrollbar-track {
-  background: #11120f;
+  background: #121214;
 }
 
 *::-webkit-scrollbar-thumb {
-  border: 2px solid #11120f;
-  background: #695936;
+  border: 2px solid #121214;
+  background: #8b3039;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: #927849;
+  background: #e63946;
 }
 
 body {
   min-width: 0;
   min-height: 100vh;
   margin: 0;
+  color: var(--color-cream);
+  background: var(--color-canvas);
 }
 
 button,
@@ -73,12 +78,15 @@ button {
 }
 
 button:focus-visible,
-input:focus-visible {
-  outline: 2px solid var(--color-gold);
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
   outline-offset: 3px;
 }
 
 ::selection {
   color: var(--color-canvas);
-  background: var(--color-gold);
+  background: var(--color-primary);
 }

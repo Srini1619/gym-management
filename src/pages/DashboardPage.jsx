@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  AlertTriangle,
   Activity,
   ArrowDownLeft,
   CalendarDays,
@@ -77,7 +78,52 @@ function ChartEmptyState({ icon: Icon, children }) {
   )
 }
 
-export default function DashboardPage({ supabase }) {
+function AnimatedMetric({ value }) {
+  const [displayValue, setDisplayValue] = useState('—')
+  const source = String(value)
+  const target = Number(source.replace(/[^\d.-]/g, ''))
+  const shouldAnimate = Number.isFinite(target) &&
+    source !== '—' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  useEffect(() => {
+    if (!shouldAnimate) {
+      return undefined
+    }
+
+    const isCurrency = source.includes('₹')
+    const startedAt = performance.now()
+    const duration = 720
+    let frameId
+
+    const update = (now) => {
+      const progress = Math.min((now - startedAt) / duration, 1)
+      const eased = 1 - ((1 - progress) ** 3)
+      const current = target * eased
+      setDisplayValue(
+        isCurrency
+          ? formatCurrency(current)
+          : Math.round(current).toLocaleString('en-IN'),
+      )
+      if (progress < 1) {
+        frameId = window.requestAnimationFrame(update)
+      } else {
+        setDisplayValue(source)
+      }
+    }
+
+    frameId = window.requestAnimationFrame(update)
+    return () => window.cancelAnimationFrame(frameId)
+  }, [shouldAnimate, source, target])
+
+  return (
+    <p className="metric-value" aria-label={source}>
+      {shouldAnimate ? displayValue : source}
+    </p>
+  )
+}
+
+export default function DashboardPage({ onNavigate, supabase }) {
   const [metrics, setMetrics] = useState(emptyMetrics)
   const [expiringMembers, setExpiringMembers] = useState([])
   const [recentMembers, setRecentMembers] = useState([])
@@ -346,6 +392,20 @@ export default function DashboardPage({ supabase }) {
     }
     return 'Calculated from member records'
   }
+  const attendanceIndicator = attendanceState === 'ready'
+    ? Number(attendanceSummary.present_members) > 0
+      ? 'is-connected'
+      : 'is-idle'
+    : attendanceState === 'error' || attendanceState === 'unconfigured'
+      ? 'is-error'
+      : 'is-idle'
+  const attendanceIndicatorLabel = attendanceState === 'ready'
+    ? Number(attendanceSummary.present_members) > 0
+      ? 'Check-ins recorded today'
+      : 'No check-ins recorded yet'
+    : attendanceState === 'error' || attendanceState === 'unconfigured'
+      ? 'Attendance connection unavailable'
+      : 'Attendance is loading'
 
   const cards = [
     { label: 'Total members', value: displayValue(metrics.total_members), icon: UsersRound },
@@ -373,8 +433,8 @@ export default function DashboardPage({ supabase }) {
     {
       label: 'Pending fees',
       value: paymentState === 'ready' ? formatCurrency(paymentSummary.pending_fees) : '—',
-      icon: CreditCard,
-      tone: 'gold',
+      icon: AlertTriangle,
+      tone: 'red',
       featured: true,
     },
   ]
@@ -416,17 +476,34 @@ export default function DashboardPage({ supabase }) {
       <section className="metrics-grid" aria-label="Live member summary">
         {cards.map(({ label, value, icon: Icon, tone, featured }) => (
           <article
-            className={`metric-card${featured ? ' metric-card-gold' : ''}`}
+            className={`metric-card${featured ? ' metric-card-pending' : ''}`}
             key={label}
           >
             <div className="metric-heading">
-              <span>{label}</span>
+              <span>
+                {label}
+                {label === "Today's attendance" && (
+                  <i
+                    className={`metric-status-dot ${attendanceIndicator}`}
+                    title={attendanceIndicatorLabel}
+                  />
+                )}
+              </span>
               <span className={`metric-icon${tone ? ` metric-icon-${tone}` : ''}`}>
                 <Icon size={16} aria-hidden="true" />
               </span>
             </div>
-            <p className="metric-value">{value}</p>
+            <AnimatedMetric value={value} />
             <p className="metric-footnote">{metricFootnote(label)}</p>
+            {featured && (
+              <button
+                className="metric-quick-action"
+                onClick={() => onNavigate('payments')}
+                type="button"
+              >
+                Review balances <ArrowDownLeft size={12} aria-hidden="true" />
+              </button>
+            )}
           </article>
         ))}
       </section>
@@ -480,7 +557,9 @@ export default function DashboardPage({ supabase }) {
                           <strong>{value}</strong>
                           <span
                             className={`attendance-bar attendance-bar-${tone}`}
+                            data-tooltip={`${label}: ${value} members`}
                             style={{ height: barHeight }}
+                            title={`${label}: ${value} members`}
                           />
                         </div>
                         <small>{label}</small>
@@ -536,6 +615,9 @@ export default function DashboardPage({ supabase }) {
                         {punchStatus === 'punched-out' ? 'Punched Out' : 'Punched In'}
                       </span>
                     )}
+                    <span className={`dashboard-punch-pulse ${punchStatus ?? ''}`} aria-hidden="true">
+                      <i /><i /><i /><i /><i />
+                    </span>
                   </div>
                   <div className="dashboard-punch-times">
                     <span><small>In Time</small><time>{formatAttendanceTime(record.check_in_at)}</time></span>
@@ -584,6 +666,7 @@ export default function DashboardPage({ supabase }) {
                       {amount > 0 && (
                         <span
                           className={`revenue-bar${current ? ' current-bar' : ''}`}
+                          data-tooltip={`${monthLabel}: ${formatCurrency(amount)}`}
                           style={{ height: `${height}%` }}
                         />
                       )}
