@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isEmailProviderConfigured, sendEmail } from '../_shared/email.ts'
 import { corsHeaders, errorResponse, HttpError, jsonResponse } from '../_shared/http.ts'
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -92,7 +93,7 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
     bodyLine = `<strong>${name}</strong> paid <strong>${amount}</strong> for <strong>${plan}</strong>${receipt ? ` (Receipt: ${receipt})` : ''}.`
   } else if (eventType === 'test_email') {
     heading = 'Email Alerts Connected!'
-    bodyLine = 'Your GYM Management Resend Email automation is live and delivering in seconds. Welcome, 10-field Invoice, and daily 09:00 AM IST Expiry emails are all ready!'
+    bodyLine = 'Your GYM Management email automation is live and delivering in seconds. Welcome, 10-field Invoice, and daily 09:00 AM IST Expiry emails are all ready!'
   }
 
   return `
@@ -117,8 +118,6 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
-    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'GYM Management <onboarding@resend.dev>'
     const adminAlertEmail = Deno.env.get('ADMIN_ALERT_EMAIL')?.trim().toLowerCase() ?? ''
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -154,20 +153,20 @@ Deno.serve(async (request) => {
       })
     }
 
-    if (!resendKey) {
+    if (!isEmailProviderConfigured()) {
       if (serviceClient) {
         await serviceClient.from('free_notification_logs').insert({
           channel: 'email',
           event_type: eventType,
           recipient: rawTo,
           status: 'skipped',
-          detail: 'RESEND_API_KEY not configured yet.',
+          detail: 'BREVO_API_KEY / RESEND_API_KEY not configured yet.',
         })
       }
       return jsonResponse({
         ok: false,
         skipped: true,
-        message: 'Set RESEND_API_KEY in Supabase Edge Function secrets to send instant emails.',
+        message: 'Set BREVO_API_KEY (no domain needed) or RESEND_API_KEY in Supabase Edge Function secrets.',
       })
     }
 
@@ -187,37 +186,37 @@ Deno.serve(async (request) => {
                   ? 'GYM Management — Email Alerts Connected!'
                   : 'GYM Management Notification')
 
-    const resendResp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [rawTo],
-        subject,
-        html: buildEmailHtml(eventType, eventData),
-      }),
+    const result = await sendEmail({
+      to: rawTo,
+      subject,
+      html: buildEmailHtml(eventType, eventData),
     })
-    const resendBody = await resendResp.json().catch(() => ({}))
-    const sent = resendResp.ok && Boolean(resendBody?.id)
 
     if (serviceClient) {
       await serviceClient.from('free_notification_logs').insert({
         channel: 'email',
         event_type: eventType,
         recipient: rawTo,
-        status: sent ? 'sent' : 'failed',
-        detail: sent ? `id:${resendBody.id}` : String(resendBody?.message || `HTTP ${resendResp.status}`).slice(0, 400),
+        status: result.sent ? 'sent' : result.skipped ? 'skipped' : 'failed',
+        detail: result.sent
+          ? `${result.provider}:${result.id}`
+          : String(result.error || `HTTP ${result.status ?? 0}`).slice(0, 400),
       })
     }
 
-    if (!sent) {
-      throw new HttpError(502, String(resendBody?.message || 'Resend could not deliver the email.'))
+    if (result.skipped) {
+      return jsonResponse({
+        ok: false,
+        skipped: true,
+        provider: result.provider,
+        message: result.error || 'Email provider not fully configured.',
+      })
+    }
+    if (!result.sent) {
+      throw new HttpError(502, result.error || 'Email provider could not deliver the email.')
     }
 
-    return jsonResponse({ ok: true, sent: true, id: resendBody.id })
+    return jsonResponse({ ok: true, sent: true, provider: result.provider, id: result.id })
   } catch (error) {
     return errorResponse(error)
   }

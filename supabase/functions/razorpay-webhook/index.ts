@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isEmailProviderConfigured, sendEmail } from '../_shared/email.ts'
 import { corsHeaders, jsonResponse } from '../_shared/http.ts'
 
 async function verifySignature(rawBody: string, signatureHex: string, secret: string) {
@@ -71,10 +72,8 @@ async function sendInvoiceEmail(
   originBase: string,
   receiptNumber: string,
 ) {
-  const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
-  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'GYM Management <onboarding@resend.dev>'
-  if (!resendKey || !memberId) {
-    return { skipped: 'missing_resend_api_key' }
+  if (!isEmailProviderConfigured() || !memberId) {
+    return { skipped: 'missing_email_provider' }
   }
 
   const { data: contactRow } = await serviceClient
@@ -125,31 +124,23 @@ async function sendInvoiceEmail(
     </div>
   </div>`
 
-  const mailResp = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [toEmail],
-      subject: `Your Gym Payment Receipt & Invoice${receiptNumber ? ` — ${receiptNumber}` : ''}`,
-      html,
-    }),
+  const result = await sendEmail({
+    to: toEmail,
+    subject: `Your Gym Payment Receipt & Invoice${receiptNumber ? ` — ${receiptNumber}` : ''}`,
+    html,
   })
-  const mailBody = await mailResp.json().catch(() => ({}))
-  const sent = mailResp.ok && Boolean(mailBody?.id)
 
   await serviceClient.from('free_notification_logs').insert({
     channel: 'email',
     event_type: 'invoice',
     recipient: toEmail,
-    status: sent ? 'sent' : 'failed',
-    detail: sent ? `id:${mailBody.id}` : String(mailBody?.message || `HTTP ${mailResp.status}`).slice(0, 400),
+    status: result.sent ? 'sent' : result.skipped ? 'skipped' : 'failed',
+    detail: result.sent
+      ? `${result.provider}:${result.id}`
+      : String(result.error || `HTTP ${result.status ?? 0}`).slice(0, 400),
   })
 
-  return { sent, status: mailResp.status }
+  return { sent: result.sent, provider: result.provider, status: result.status }
 }
 
 Deno.serve(async (request) => {
@@ -213,28 +204,18 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: error.message }, 500)
     }
 
-    // Best-effort ₹0 Resend email owner alert right after verified payment capture
-    const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
+    // Best-effort ₹0 email owner alert (Brevo preferred, Resend fallback) right after verified payment capture
     const adminEmail = Deno.env.get('ADMIN_ALERT_EMAIL')?.trim() ?? ''
-    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'GYM Management <onboarding@resend.dev>'
     let emailAlert: Record<string, unknown> = { skipped: 'not_configured' }
-    if (resendKey && adminEmail && data?.status === 'paid' && data?.member_id) {
+    if (isEmailProviderConfigured() && adminEmail && data?.status === 'paid' && data?.member_id) {
       try {
         const rupees = Math.round(amountPaise / 100).toLocaleString('en-IN')
-        const mailResp = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: fromEmail,
-            to: [adminEmail],
-            subject: `Payment Received · ₹${rupees} (Roll #${data.roll_number ?? '—'})`,
-            html: `<p><strong>GPay / UPI payment captured via Razorpay.</strong><br/>Roll: #${data.roll_number ?? '—'}<br/>Amount: ₹${rupees}<br/>Receipt: ${data.receipt_number ?? '—'}</p>`,
-          }),
+        const mailResult = await sendEmail({
+          to: adminEmail,
+          subject: `Payment Received · ₹${rupees} (Roll #${data.roll_number ?? '—'})`,
+          html: `<p><strong>GPay / UPI payment captured via Razorpay.</strong><br/>Roll: #${data.roll_number ?? '—'}<br/>Amount: ₹${rupees}<br/>Receipt: ${data.receipt_number ?? '—'}</p>`,
         })
-        emailAlert = { sent: mailResp.ok }
+        emailAlert = { sent: mailResult.sent, provider: mailResult.provider }
       } catch {
         emailAlert = { sent: false }
       }

@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isEmailProviderConfigured, sendEmail } from '../_shared/email.ts'
 
 type ExpiryEmailCandidate = {
   member_id: string
@@ -73,14 +74,12 @@ Deno.serve(async (request) => {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-  const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
-  const fromEmail = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'GYM Management <onboarding@resend.dev>'
 
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ error: 'Supabase secrets are incomplete.' }, 500)
   }
-  if (!resendKey) {
-    return jsonResponse({ ok: false, skipped: true, reason: 'missing_resend_api_key' })
+  if (!isEmailProviderConfigured()) {
+    return jsonResponse({ ok: false, skipped: true, reason: 'missing_email_provider_key' })
   }
 
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -132,21 +131,11 @@ Deno.serve(async (request) => {
     </div>`
 
     try {
-      const resp = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [member.email],
-          subject: `Membership Renewal Reminder — ${member.plan_name} (#${member.roll_number})`,
-          html,
-        }),
+      const result = await sendEmail({
+        to: member.email,
+        subject: `Membership Renewal Reminder — ${member.plan_name} (#${member.roll_number})`,
+        html,
       })
-      const body = await resp.json().catch(() => ({}))
-      const ok = resp.ok && Boolean(body?.id)
 
       await serviceClient.from('free_notification_logs').insert({
         channel: 'email',
@@ -154,11 +143,13 @@ Deno.serve(async (request) => {
         member_id: member.member_id,
         notice_date: today,
         recipient: member.email,
-        status: ok ? 'sent' : 'failed',
-        detail: ok ? `id:${body.id}` : String(body?.message || `HTTP ${resp.status}`).slice(0, 400),
+        status: result.sent ? 'sent' : result.skipped ? 'skipped' : 'failed',
+        detail: result.sent
+          ? `${result.provider}:${result.id}`
+          : String(result.error || `HTTP ${result.status ?? 0}`).slice(0, 400),
       })
 
-      if (ok) sentCount += 1
+      if (result.sent) sentCount += 1
       else failedCount += 1
     } catch (err) {
       failedCount += 1

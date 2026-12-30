@@ -271,10 +271,10 @@ export default function SettingsPage({ supabase, userId }) {
         throw new Error(error.message || 'Could not reach email notification function.')
       }
       if (data?.skipped) {
-        setFreeTestError(data.message || 'Set RESEND_API_KEY in Supabase secrets first.')
+        setFreeTestError(data.message || 'Set BREVO_API_KEY (no domain needed) or RESEND_API_KEY in Supabase secrets first.')
         return
       }
-      setFreeTestMessage(`Test email delivered to ${target}! Check your inbox.`)
+      setFreeTestMessage(`Test email delivered to ${target} via ${data?.provider || 'email'}! Check your inbox.`)
     } catch (err) {
       setFreeTestError(err instanceof Error ? err.message : 'Test email failed.')
     } finally {
@@ -595,15 +595,16 @@ export default function SettingsPage({ supabase, userId }) {
           <span className="settings-status-pill is-live">Active</span>
         </div>
         <p className="settings-copy">
-          In-app bell notifications work immediately in the Admin top bar. For instant 2-second email receipts, welcome emails, and owner alerts, add your free <strong>Resend</strong> API key (3,000 emails/month) in Supabase secrets.
+          In-app bell notifications work immediately in the Admin top bar. For instant emails to <strong>all gym members</strong> with zero custom domain, add your free <strong>Brevo</strong> API key (300 emails/day free from brevo.com) in Supabase secrets — Resend stays as automatic fallback.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginBottom: 14 }}>
           <div className="settings-webhook-box">
             <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Mail size={13} aria-hidden="true" /> Resend Email (Receipts & Owner Alerts)
+              <Mail size={13} aria-hidden="true" /> Brevo Email (No Domain Needed)
             </strong>
-            <span>Free 3,000 emails/month from resend.com.</span>
-            <code>RESEND_API_KEY</code>
+            <span>Free 300 emails/day from brevo.com using your verified Gmail.</span>
+            <code>BREVO_API_KEY</code>
+            <code>BREVO_FROM_EMAIL</code>
             <code>ADMIN_ALERT_EMAIL</code>
           </div>
           <div className="settings-webhook-box">
