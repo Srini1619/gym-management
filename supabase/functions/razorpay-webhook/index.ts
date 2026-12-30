@@ -25,6 +25,111 @@ async function verifySignature(rawBody: string, signatureHex: string, secret: st
   return mismatch === 0
 }
 
+function formatDate(iso: string) {
+  const [year, month, day] = String(iso).slice(0, 10).split('-').map(Number)
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat('en-IN', {
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    style: 'currency',
+  }).format(value)
+}
+
+function durationDays(startIso: string, endIso: string) {
+  const start = Date.parse(`${String(startIso).slice(0, 10)}T00:00:00Z`)
+  const end = Date.parse(`${String(endIso).slice(0, 10)}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 30
+  return Math.floor((end - start) / 86_400_000) + 1
+}
+
+function normalizePhone(value: string) {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits.length === 10 ? `91${digits}` : digits
+}
+
+async function sendInvoiceWhatsApp(
+  serviceClient: ReturnType<typeof createClient>,
+  memberId: string,
+  originBase: string,
+) {
+  const token = Deno.env.get('WHATSAPP_TOKEN')?.trim() ?? ''
+  const phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')?.trim() ?? ''
+  if (!token || !phoneId || !memberId) {
+    return { skipped: 'missing_whatsapp_credentials' }
+  }
+
+  const { data: invoice, error: invError } = await serviceClient.rpc('get_public_invoice', {
+    p_member_id: memberId,
+  })
+  if (invError || !invoice?.member) {
+    return { skipped: 'invoice_lookup_failed' }
+  }
+
+  const member = invoice.member
+  const { data: contactRow } = await serviceClient
+    .from('members')
+    .select('phone_number')
+    .eq('id', memberId)
+    .maybeSingle()
+  const phone = normalizePhone(contactRow?.phone_number ?? '')
+  if (!/^\d{8,15}$/.test(phone)) {
+    return { skipped: 'invalid_phone' }
+  }
+
+  const invoiceUrl = `${originBase.replace(/\/+$/, '')}/invoice/${encodeURIComponent(member.id)}`
+  const params = [
+    String(member.full_name),
+    invoiceUrl,
+    `#${member.roll_number}`,
+    String(invoice.plan?.name || member.membership_plan),
+    `${durationDays(member.membership_start_date, member.membership_end_date)} days`,
+    formatDate(member.membership_start_date),
+    formatDate(member.membership_end_date),
+    formatCurrency(Number(invoice.amount_paid || 0)),
+    formatCurrency(Number(invoice.plan_amount || 0)),
+    formatCurrency(Number(invoice.pending_due || 0)),
+  ]
+
+  const metaResp = await fetch(`https://graph.facebook.com/v25.0/${phoneId}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: phone,
+      type: 'template',
+      template: {
+        name: 'gym_invoice',
+        language: { code: 'en' },
+        components: [
+          {
+            type: 'body',
+            parameters: params.map((text) => ({ type: 'text', text })),
+          },
+        ],
+      },
+    }),
+  })
+
+  const metaBody = await metaResp.json().catch(() => ({}))
+  const ok = metaResp.ok && Boolean(metaBody?.messages?.[0]?.id)
+  if (!ok) {
+    console.error('Auto gym_invoice WhatsApp send failed:', metaResp.status, metaBody)
+  }
+  return { sent: ok, status: metaResp.status }
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -86,7 +191,24 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: error.message }, 500)
     }
 
-    return jsonResponse({ ok: true, result: data })
+    // Best-effort automatic WhatsApp invoice right after verified payment capture
+    let whatsapp: Record<string, unknown> = { skipped: 'already_paid' }
+    if (data?.status === 'paid' && data?.member_id) {
+      const { data: settings } = await serviceClient
+        .from('gym_public_settings')
+        .select('public_base_url')
+        .eq('id', true)
+        .maybeSingle()
+      const originBase = settings?.public_base_url || 'https://gym-management-inky-psi.vercel.app'
+      try {
+        whatsapp = await sendInvoiceWhatsApp(serviceClient, data.member_id, originBase)
+      } catch (waErr) {
+        console.error('Auto WhatsApp invoice error:', waErr)
+        whatsapp = { sent: false, error: 'exception' }
+      }
+    }
+
+    return jsonResponse({ ok: true, result: data, whatsapp })
   }
 
   if (eventName === 'payment.failed' && orderId) {
