@@ -1328,6 +1328,57 @@ html {
   }
 }
 
+/* Calm Midnight Cobalt startup loading card (replaces red error flash) */
+.auth-loading-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 40px 28px;
+}
+
+.auth-loading-emblem {
+  position: relative;
+  display: grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+}
+
+.auth-loading-emblem .brand-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.auth-loading-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 2px solid rgb(59 130 246 / 18%);
+  border-top-color: #3b82f6;
+  animation: auth-spin 820ms linear infinite;
+}
+
+.auth-loading-copy {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.auth-loading-copy h1 {
+  font-size: 24px;
+  margin: 0;
+}
+
+.auth-loading-copy p {
+  margin: 0;
+}
+
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

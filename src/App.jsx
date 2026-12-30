@@ -140,6 +140,24 @@ function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
   )
 }
 
+function LoadingScreen({ title, message }) {
+  return (
+    <main className="auth-layout">
+      <section className="auth-card auth-loading-card" aria-live="polite" aria-busy="true">
+        <div className="auth-loading-emblem" aria-hidden="true">
+          <span className="auth-loading-ring" />
+          <span className="brand-mark"><Dumbbell size={20} aria-hidden="true" /></span>
+        </div>
+        <div className="auth-copy auth-loading-copy">
+          <p className="panel-kicker">GYM Management</p>
+          <h1>{title}</h1>
+          <p>{message}</p>
+        </div>
+      </section>
+    </main>
+  )
+}
+
 function AccessStatus({ message, onSignOut, title }) {
   return (
     <main className="auth-layout">
@@ -662,7 +680,7 @@ export default function App() {
 
   let view
   if (supabase && authLoading) {
-    view = <AccessStatus title="Checking your session…" message="Waiting for Supabase authentication." onSignOut={signOut} />
+    view = <LoadingScreen title="Opening GYM Management…" message="Checking your session." />
   } else if (pathname === '/join') {
     view = <SelfRegistrationPage supabase={supabase} />
   } else if (pathname === '/check-in') {
@@ -706,7 +724,7 @@ export default function App() {
       adminCheck.userId === adminUserId ? adminCheck.status : 'checking'
 
     if (supabase && session && currentAdminStatus === 'checking') {
-      view = <AccessStatus title="Verifying admin access…" message="Confirming your account has gym administrator permissions." onSignOut={signOut} />
+      view = <LoadingScreen title="Loading your portal…" message="Signing you in securely." />
     } else if (supabase && session && currentAdminStatus === 'member') {
       view = (
         <MemberPortalPage
