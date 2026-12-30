@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, Dumbbell, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Check, Dumbbell } from 'lucide-react'
 import { formatCurrency } from '../lib/membership'
 import {
+  normalizeWhatsAppApiPhone,
   normalizeWhatsAppPhone,
   validateSelfRegistration,
 } from '../lib/selfRegistration'
@@ -27,40 +28,6 @@ function formatDate(value) {
 
 function formatPhone(value) {
   return value || 'Not provided'
-}
-
-function whatsappResult(data, error) {
-  if (error) {
-    if (error.context?.status === 429) {
-      return {
-        status: 'unavailable',
-        message: 'Your request is saved, but no WhatsApp was queued because this number reached the limit of three registration messages per hour. The gym can follow up using your reference.',
-      }
-    }
-    return {
-      status: 'unavailable',
-      message: `Your request is saved, but WhatsApp could not be queued${error.message ? `: ${error.message}` : ''}. The gym can follow up using your reference.`,
-    }
-  }
-  if (data?.status === 'sent') {
-    return { status: 'sent', message: 'WhatsApp accepted your confirmation message.' }
-  }
-  if (data?.status === 'pending') {
-    return {
-      status: 'pending',
-      message: data.message || 'No WhatsApp message was sent. The request is recorded as pending.',
-    }
-  }
-  if (data?.status === 'failed') {
-    return {
-      status: 'failed',
-      message: data.message || 'The request is saved, but WhatsApp did not accept the message.',
-    }
-  }
-  return {
-    status: 'unavailable',
-    message: 'Your request is saved, but WhatsApp delivery could not be confirmed.',
-  }
 }
 
 export default function SelfRegistrationPage({ supabase }) {
@@ -164,14 +131,32 @@ export default function SelfRegistrationPage({ supabase }) {
         throw new Error(error.message)
       }
 
-      let messageResult
       try {
-        const response = await supabase.functions.invoke('send-registration-confirmation', {
-          body: { inquiryId: referenceId },
+        const { data, error: whatsappError } = await supabase.functions.invoke('send-whatsapp', {
+          body: {
+            phone: normalizeWhatsAppApiPhone(phoneNumber),
+            templateName: 'hello_world',
+            languageCode: 'en_US',
+          },
         })
-        messageResult = whatsappResult(response.data, response.error)
-      } catch (error) {
-        messageResult = whatsappResult(null, error)
+        if (whatsappError) {
+          throw whatsappError
+        }
+        if (
+          data?.error ||
+          data?.success === false ||
+          data?.status === 'failed' ||
+          data?.status === 'error' ||
+          data?.status === 'pending'
+        ) {
+          throw new Error(
+            typeof data.message === 'string'
+              ? data.message
+              : 'The WhatsApp function did not confirm that the message was sent.',
+          )
+        }
+      } catch (whatsappError) {
+        console.error('WhatsApp confirmation failed after the registration request was saved:', whatsappError)
       }
 
       setSubmission({
@@ -179,7 +164,6 @@ export default function SelfRegistrationPage({ supabase }) {
         phone_number: phoneNumber,
         emergency_contact: emergencyContact,
         referenceId,
-        whatsapp: messageResult,
       })
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (error) {
@@ -244,13 +228,6 @@ export default function SelfRegistrationPage({ supabase }) {
                 </div>
               )}
             </dl>
-            <div
-              className={`join-whatsapp-result join-whatsapp-${submission.whatsapp.status}`}
-              role="status"
-            >
-              <ShieldCheck size={17} aria-hidden="true" />
-              <span>{submission.whatsapp.message}</span>
-            </div>
             <p className="join-review-note">
               This is a request only. Your membership begins after the gym team reviews and enrolls you.
             </p>

@@ -197,18 +197,22 @@ or inquiry records.
 
 The QR self-registration route is `/join`. Anonymous visitors can insert only
 inquiry fields through the existing RLS policy; they cannot read inquiries or
-write to `members`. The form creates a reference ID before inserting the inquiry
-and requests a WhatsApp confirmation only when the visitor consents. The
-message remains Pending, with an explicit reason in history, when WhatsApp
-secrets are missing. Admins can review requests under **Inquiries**.
+write to `members`. After saving a consented inquiry, the form invokes
+`send-whatsapp` with the `hello_world` template. WhatsApp errors are logged in
+the browser console and do not prevent the registration confirmation. Admins
+can review requests under **Inquiries**.
 **Approve & enroll** uses the existing member form, then requests the configured
 WhatsApp welcome message after the member and approval are saved.
 
-To deploy the public confirmation Edge Function from this project directory,
-link the Supabase project once and deploy the function without gateway JWT
-verification (it is called by signed-out visitors; it requires the Supabase
-API-key header, verifies a recent consented inquiry, and applies server-side
-phone limits):
+This checkout does not contain a `send-whatsapp` Edge Function source directory.
+Deploy that function from its source project before expecting WhatsApp messages
+to send. The `/join` page calls it as a best-effort operation; a missing or
+failing function does not undo the saved inquiry. The older
+`send-registration-confirmation` function remains in this repository but is no
+longer called by `/join`.
+
+To deploy the existing notification functions from this project directory,
+link the Supabase project once:
 
 ```powershell
 supabase link --project-ref YOUR_PROJECT_REF

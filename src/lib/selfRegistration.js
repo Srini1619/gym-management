@@ -12,12 +12,20 @@ function isValidDate(value) {
 
 export function normalizeWhatsAppPhone(value) {
   const input = String(value ?? '').trim()
-  if (!input.startsWith('+') || !PHONE_INPUT_PATTERN.test(input)) {
+  if (!PHONE_INPUT_PATTERN.test(input)) {
     return null
   }
   const digits = input.replace(/\D/g, '')
-  const normalized = `+${digits}`
+  if (!input.startsWith('+') && digits.length !== 10) {
+    return null
+  }
+  const normalized = `+${digits.length === 10 && !input.startsWith('+') ? `91${digits}` : digits}`
   return E164_PATTERN.test(normalized) ? normalized : null
+}
+
+export function normalizeWhatsAppApiPhone(value) {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits.length === 10 ? `91${digits}` : digits
 }
 
 export function validateSelfRegistration(values, plans = []) {
@@ -33,13 +41,13 @@ export function validateSelfRegistration(values, plans = []) {
     return 'Enter a name between 2 and 120 characters.'
   }
   if (!normalizeWhatsAppPhone(values.phone_number)) {
-    return 'Enter a WhatsApp number starting with a country code, such as +91 98765 43210.'
+    return 'Enter a WhatsApp number with its country code, or a 10-digit Indian number.'
   }
   if (email && (email.length > 254 || !EMAIL_PATTERN.test(email))) {
     return 'Enter a valid email address of 254 characters or fewer.'
   }
   if (emergencyContact && !normalizeWhatsAppPhone(emergencyContact)) {
-    return 'Enter an emergency contact with a country code and 8–15 digits.'
+    return 'Enter an emergency contact with its country code, or a 10-digit Indian number.'
   }
   if (!plans.some((plan) => plan.name === values.preferred_plan)) {
     return 'Choose a current membership plan.'

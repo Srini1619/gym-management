@@ -8,6 +8,7 @@ import {
   getMembershipStatus,
   localDateISO,
 } from '../lib/membership'
+import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import '../Modules.css'
 
 const PAGE_SIZE = 50
@@ -236,23 +237,35 @@ function MemberForm({
         }
 
         try {
-          const { data, error: notificationError } = await supabase.functions.invoke(
-            'send-whatsapp-notification',
-            {
-              body: {
-                memberId: result.data.id,
-                templateKey: 'welcome',
-                inquiryId: registrationInquiry.id,
-              },
+          const phone = normalizeWhatsAppApiPhone(result.data.phone_number)
+          if (!/^\d{8,15}$/.test(phone)) {
+            throw new Error('The member phone number must include a valid country code.')
+          }
+          const { data, error: notificationError } = await supabase.functions.invoke('send-whatsapp', {
+            body: {
+              phone,
+              templateName: 'hello_world',
+              languageCode: 'en_US',
             },
-          )
+          })
           if (notificationError) {
             throw new Error(notificationError.message)
           }
-          if (data?.status === 'sent') {
+          if (data?.status === 'sent' || data?.success === true) {
             notificationMessage = 'WhatsApp welcome message sent.'
           } else if (data?.status === 'pending') {
             notificationMessage = `WhatsApp welcome remains Pending. ${data.message || ''}`.trim()
+          } else if (
+            data?.error ||
+            data?.success === false ||
+            data?.status === 'failed' ||
+            data?.status === 'error'
+          ) {
+            throw new Error(
+              typeof data.message === 'string'
+                ? data.message
+                : 'The WhatsApp function reported that the message was not sent.',
+            )
           } else {
             notificationMessage = `WhatsApp welcome was not confirmed: ${data?.message || 'Unknown notification status.'}`
           }
