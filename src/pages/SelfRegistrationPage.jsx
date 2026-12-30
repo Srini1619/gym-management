@@ -9,6 +9,7 @@ import {
 } from '../lib/selfRegistration'
 import {
   buildUpiPaymentUri,
+  loadRazorpayCheckoutScript,
   validateUpiTransactionId,
 } from '../lib/upi'
 import { buildGymWelcomeParams, isWhatsAppSendSuccessful } from '../lib/whatsapp'
@@ -96,15 +97,30 @@ export default function SelfRegistrationPage({ supabase }) {
     let cancelled = false
     supabase
       .from('gym_public_settings')
-      .select('upi_id,upi_payee_name')
+      .select('upi_id,upi_payee_name,razorpay_enabled,razorpay_key_id')
+      .eq('id', true)
       .maybeSingle()
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (cancelled) {
           return
         }
         if (error) {
-          setUpiSettingsError(error.message)
-          setUpiSettingsState('unavailable')
+          const fallback = await supabase
+            .from('gym_public_settings')
+            .select('upi_id,upi_payee_name')
+            .eq('id', true)
+            .maybeSingle()
+          if (cancelled) {
+            return
+          }
+          if (fallback.error) {
+            setUpiSettingsError(fallback.error.message)
+            setUpiSettingsState('unavailable')
+            return
+          }
+          setUpiSettings(fallback.data)
+          setUpiSettingsError('')
+          setUpiSettingsState('ready')
           return
         }
         setUpiSettings(data)
@@ -126,11 +142,13 @@ export default function SelfRegistrationPage({ supabase }) {
   }, [supabase])
 
   const selectedPlan = plans.find((plan) => plan.name === preferredPlan)
-  const hasUpiSettings = Boolean(upiSettings?.upi_id && upiSettings?.upi_payee_name)
+  const hasRazorpay = Boolean(upiSettings?.razorpay_enabled && upiSettings?.razorpay_key_id)
+  const hasDirectUpi = Boolean(upiSettings?.upi_id && upiSettings?.upi_payee_name)
+  const hasUpiSettings = hasRazorpay || hasDirectUpi
   const canUseUpi = hasUpiSettings && Number(selectedPlan?.price) > 0
   let upiPaymentUri = ''
   let upiLinkError = ''
-  if (hasUpiSettings && selectedPlan && Number(selectedPlan.price) > 0) {
+  if (hasDirectUpi && selectedPlan && Number(selectedPlan.price) > 0) {
     try {
       upiPaymentUri = buildUpiPaymentUri(
         upiSettings.upi_id,
@@ -236,10 +254,12 @@ export default function SelfRegistrationPage({ supabase }) {
         setFormError('This plan does not have a payable price. Choose Cash at Gym or contact the team.')
         return
       }
-      const transactionError = validateUpiTransactionId(values.get('transaction_id'))
-      if (transactionError) {
-        setFormError(transactionError)
-        return
+      if (!hasRazorpay) {
+        const transactionError = validateUpiTransactionId(values.get('transaction_id'))
+        if (transactionError) {
+          setFormError(transactionError)
+          return
+        }
       }
     }
 
@@ -249,6 +269,63 @@ export default function SelfRegistrationPage({ supabase }) {
       const emergencyContact = fields.emergency_contact
         ? normalizeWhatsAppPhone(fields.emergency_contact)
         : null
+
+      if (selectedPaymentMethod === 'upi' && hasRazorpay) {
+        const { data, error } = await supabase.functions.invoke('create-razorpay-order', {
+          body: {
+            orderType: 'join',
+            fullName: fields.full_name,
+            phoneNumber,
+            email: fields.email || '',
+            emergencyContact: emergencyContact || '',
+            preferredPlan: fields.preferred_plan,
+            preferredStartDate: fields.preferred_start_date,
+            message: fields.message || '',
+          },
+        })
+        if (error) {
+          throw new Error(error.message || 'Could not start Razorpay checkout.')
+        }
+        if (!data?.orderId || !data?.keyId) {
+          throw new Error(data?.error || 'Payment gateway returned incomplete order details.')
+        }
+
+        const Razorpay = await loadRazorpayCheckoutScript()
+        await new Promise((resolve) => {
+          const checkout = new Razorpay({
+            key: data.keyId,
+            amount: data.amount,
+            currency: data.currency || 'INR',
+            name: upiSettings?.upi_payee_name || 'GYM Management',
+            description: `${fields.preferred_plan} Membership`,
+            order_id: data.orderId,
+            prefill: {
+              name: fields.full_name,
+              email: fields.email || '',
+              contact: phoneNumber,
+            },
+            theme: { color: '#E63946' },
+            modal: {
+              ondismiss: resolve,
+            },
+            handler(response) {
+              setUpiSubmission({
+                ...fields,
+                phone_number: phoneNumber,
+                emergency_contact: emergencyContact,
+                transactionId: response.razorpay_payment_id || data.orderId,
+                amount: Number(data.amountRupees ?? selectedPlan.price),
+                referenceId: data.orderId,
+                autoVerified: true,
+              })
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+              resolve()
+            },
+          })
+          checkout.open()
+        })
+        return
+      }
 
       if (selectedPaymentMethod === 'upi') {
         const utr = String(values.get('transaction_id') ?? '').trim()
@@ -419,21 +496,23 @@ export default function SelfRegistrationPage({ supabase }) {
         ) : upiSubmission ? (
           <section className="join-confirmation" aria-labelledby="join-upi-confirmation-title">
             <div className="join-confirm-icon join-confirm-icon-pending"><Check size={23} aria-hidden="true" /></div>
-            <p className="join-kicker">UPI payment submitted</p>
+            <p className="join-kicker">{upiSubmission.autoVerified ? 'Payment received' : 'UPI payment submitted'}</p>
             <h2 id="join-upi-confirmation-title">Thanks, {upiSubmission.full_name.split(/\s+/)[0]}.</h2>
             <div className="join-reference">
-              <span>UPI verification reference</span>
+              <span>{upiSubmission.autoVerified ? 'Order reference' : 'UPI verification reference'}</span>
               <strong>{upiSubmission.referenceId}</strong>
             </div>
             <dl className="join-summary">
               <div><dt>Phone</dt><dd>{formatPhone(upiSubmission.phone_number)}</dd></div>
               <div><dt>Plan</dt><dd>{chosenPlan?.name ?? upiSubmission.preferred_plan}</dd></div>
-              <div><dt>Amount submitted</dt><dd>{formatCurrency(upiSubmission.amount)}</dd></div>
-              <div><dt>UPI transaction ID / UTR</dt><dd>{upiSubmission.transactionId}</dd></div>
+              <div><dt>Amount {upiSubmission.autoVerified ? 'paid' : 'submitted'}</dt><dd>{formatCurrency(upiSubmission.amount)}</dd></div>
+              <div><dt>{upiSubmission.autoVerified ? 'Payment ID' : 'UPI transaction ID / UTR'}</dt><dd>{upiSubmission.transactionId}</dd></div>
               <div><dt>Preferred start</dt><dd>{formatDate(upiSubmission.preferred_start_date)}</dd></div>
             </dl>
             <p className="join-review-note">
-              Membership activation is pending manual payment verification. We’ll send your invoice and roll number after the gym team confirms the UTR.
+              {upiSubmission.autoVerified
+                ? 'Your GPay / UPI payment was received via Razorpay. Your membership and payment receipt are recorded automatically once the webhook confirms.'
+                : 'Membership activation is pending manual payment verification. We’ll send your invoice and roll number after the gym team confirms the UTR.'}
             </p>
             <a className="join-secondary-button" href="/">Return to gym website</a>
           </section>
@@ -612,7 +691,18 @@ export default function SelfRegistrationPage({ supabase }) {
                   </p>
                 )}
               </fieldset>
-              {paymentMethod === 'upi' && (
+              {paymentMethod === 'upi' && hasRazorpay && (
+                <section className="join-upi-panel join-field-wide" aria-label="Automatic GPay and UPI payment">
+                  <div className="join-upi-heading">
+                    <QrCode size={18} aria-hidden="true" />
+                    <div>
+                      <strong>Pay {selectedPlan ? formatCurrency(selectedPlan.price) : 'your plan amount'} via GPay / UPI</strong>
+                      <small>Opens Razorpay checkout (GPay, PhonePe, Paytm & UPI QR). Your membership activates and records automatically.</small>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {paymentMethod === 'upi' && !hasRazorpay && (
                 <section className="join-upi-panel join-field-wide" aria-label="GPay and UPI payment details">
                   <div className="join-upi-heading">
                     <QrCode size={18} aria-hidden="true" />
@@ -703,12 +793,20 @@ export default function SelfRegistrationPage({ supabase }) {
                 type="submit"
               >
                 {submitting
-                  ? paymentMethod === 'upi' ? 'Submitting UTR…' : 'Sending request…'
-                  : paymentMethod === 'upi' ? 'Submit UTR for verification' : 'Send cash request'}
+                  ? paymentMethod === 'upi'
+                    ? hasRazorpay ? 'Opening GPay / UPI…' : 'Submitting UTR…'
+                    : 'Sending request…'
+                  : paymentMethod === 'upi'
+                    ? hasRazorpay
+                      ? `Pay ${selectedPlan ? formatCurrency(selectedPlan.price) : ''} & Join`
+                      : 'Submit UTR for verification'
+                    : 'Send cash request'}
               </button>
               <p className="join-privacy join-field-wide">
                 {paymentMethod === 'upi'
-                  ? 'A submitted UTR is not verified automatically. Membership activates only after the gym confirms payment.'
+                  ? hasRazorpay
+                    ? 'Payment is verified automatically via Razorpay webhook and added to the gym ledger immediately.'
+                    : 'A submitted UTR is not verified automatically. Membership activates only after the gym confirms payment.'
                   : 'Your request is saved for staff review, not added directly to member records.'}
               </p>
             </form>

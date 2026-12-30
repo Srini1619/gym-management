@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   CalendarDays,
   Clock3,
   Dumbbell,
   LogOut,
   Receipt,
+  RefreshCw,
   UserRound,
+  Zap,
 } from 'lucide-react'
+import UpiQrCard from '../components/UpiQrCard'
 import {
   formatCurrency,
   formatDate,
@@ -19,7 +22,9 @@ import {
   getAttendanceDurationMinutes,
   getAttendancePunchStatus,
 } from '../lib/attendance'
+import { loadRazorpayCheckoutScript } from '../lib/upi'
 import '../Modules.css'
+import './PaymentsPage.css'
 
 const MEMBER_COLUMNS =
   'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status'
@@ -64,6 +69,11 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const [loadError, setLoadError] = useState('')
   const [attendanceError, setAttendanceError] = useState('')
   const [paymentError, setPaymentError] = useState('')
+  const [upiSettings, setUpiSettings] = useState(null)
+  const [payBusy, setPayBusy] = useState(false)
+  const [payMessage, setPayMessage] = useState('')
+  const [payError, setPayError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordState, setPasswordState] = useState('idle')
@@ -175,7 +185,110 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
     return () => {
       cancelled = true
     }
-  }, [supabase, userId])
+  }, [supabase, userId, refreshKey])
+
+  useEffect(() => {
+    if (!supabase) {
+      return undefined
+    }
+    let cancelled = false
+    supabase
+      .from('gym_public_settings')
+      .select('upi_id,upi_payee_name,razorpay_enabled,razorpay_key_id')
+      .eq('id', true)
+      .maybeSingle()
+      .then(async ({ data, error }) => {
+        if (cancelled) {
+          return
+        }
+        if (error) {
+          const fallback = await supabase
+            .from('gym_public_settings')
+            .select('upi_id,upi_payee_name')
+            .eq('id', true)
+            .maybeSingle()
+          if (!cancelled && !fallback.error) {
+            setUpiSettings(fallback.data)
+          }
+          return
+        }
+        setUpiSettings(data)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, refreshKey])
+
+  const reloadPortal = useCallback(() => {
+    setRefreshKey((current) => current + 1)
+  }, [])
+
+  const totalPaidCurrentPlan = member
+    ? payments
+      .filter(
+        (payment) =>
+          payment.membership_plan === member.membership_plan &&
+          payment.membership_start_date === member.membership_start_date &&
+          payment.membership_end_date === member.membership_end_date,
+      )
+      .reduce((sum, payment) => sum + Number(payment.amount || 0), 0)
+    : 0
+  const balanceDue = member
+    ? member.payment_status === 'paid' && totalPaidCurrentPlan === 0
+      ? 0
+      : Math.max(Number(member.membership_fees) - totalPaidCurrentPlan, 0)
+    : 0
+  const hasRazorpay = Boolean(upiSettings?.razorpay_enabled && upiSettings?.razorpay_key_id)
+
+  async function payDueWithRazorpay() {
+    if (!supabase || !member || balanceDue <= 0) {
+      return
+    }
+    setPayBusy(true)
+    setPayError('')
+    setPayMessage('')
+    try {
+      const { data, error } = await supabase.functions.invoke('create-razorpay-order', {
+        body: {
+          orderType: 'member_dues',
+          memberId: member.id,
+          amount: Number(balanceDue.toFixed(2)),
+        },
+      })
+      if (error) {
+        throw new Error(error.message || 'Could not start Razorpay payment.')
+      }
+      if (!data?.orderId || !data?.keyId) {
+        throw new Error(data?.error || 'Payment order details were incomplete.')
+      }
+
+      const Razorpay = await loadRazorpayCheckoutScript()
+      const checkout = new Razorpay({
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency || 'INR',
+        name: upiSettings?.upi_payee_name || 'GYM Management',
+        description: `Roll #${member.roll_number} - ${member.membership_plan}`,
+        order_id: data.orderId,
+        prefill: {
+          name: member.full_name,
+          email: member.email || '',
+          contact: member.phone_number,
+        },
+        theme: { color: '#E63946' },
+        handler() {
+          setPayMessage('Payment received! Your GPay / UPI receipt will auto-update in a moment.')
+          setTimeout(reloadPortal, 2500)
+        },
+      })
+      checkout.open()
+    } catch (error) {
+      setPayError(errorText(error, 'Could not launch GPay / UPI checkout.'))
+    } finally {
+      setPayBusy(false)
+    }
+  }
 
   const status = member ? getMembershipStatus(member, today) : null
   const remainingDays = member ? daysUntil(member.membership_end_date, today) : 0
@@ -282,6 +395,60 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                 </p>
               </article>
             </section>
+
+            {balanceDue > 0 && (
+              <section className="member-portal-pay-panel" aria-labelledby="member-pay-heading">
+                <div className="member-portal-pay-head">
+                  <div>
+                    <p className="panel-kicker">Pay online · GPay / UPI</p>
+                    <h2 id="member-pay-heading">Clear your pending membership fee</h2>
+                  </div>
+                  <strong className="member-portal-pay-due">{formatCurrency(balanceDue)}</strong>
+                </div>
+
+                {hasRazorpay && (
+                  <div className="member-portal-razorpay-box">
+                    <div>
+                      <strong>Instant Auto-Verified GPay / UPI</strong>
+                      <small>Your payment records automatically right after checkout.</small>
+                    </div>
+                    <button
+                      className="primary-button"
+                      disabled={payBusy}
+                      onClick={payDueWithRazorpay}
+                      type="button"
+                    >
+                      <Zap size={14} aria-hidden="true" />
+                      {payBusy ? 'Opening GPay…' : `Pay ${formatCurrency(balanceDue)}`}
+                    </button>
+                  </div>
+                )}
+
+                {payError && (
+                  <div className="data-notice data-notice-error" role="alert"><strong>{payError}</strong></div>
+                )}
+                {payMessage && (
+                  <div className="data-notice settings-success" role="status">
+                    <strong>{payMessage}</strong>
+                    <button className="secondary-button" onClick={reloadPortal} type="button">
+                      <RefreshCw size={12} aria-hidden="true" />
+                      Refresh status
+                    </button>
+                  </div>
+                )}
+
+                <div className="member-portal-pay-grid">
+                  <UpiQrCard
+                    amount={balanceDue}
+                    heading={`Scan UPI QR to pay ${formatCurrency(balanceDue)}`}
+                    note={`Gym Roll ${member.roll_number}`}
+                    payeeName={upiSettings?.upi_payee_name}
+                    subtitle="Scan with GPay, PhonePe, or Paytm. Your gym payee name is shown below."
+                    upiId={upiSettings?.upi_id}
+                  />
+                </div>
+              </section>
+            )}
 
             <form className="panel member-portal-security" onSubmit={updatePassword}>
               <div>

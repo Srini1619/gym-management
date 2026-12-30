@@ -55,11 +55,85 @@
   line-height: 1.7;
 }
 
+.settings-upi-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+  align-items: start;
+  gap: 16px;
+}
+
 .settings-upi-form {
   display: grid;
-  max-width: 770px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   gap: 12px;
+}
+
+.settings-qr-preview {
+  min-width: 0;
+}
+
+.settings-razorpay-form {
+  display: grid;
+  max-width: 780px;
+  gap: 12px;
+}
+
+.settings-toggle-field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-cream);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-toggle-field input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--color-primary);
+}
+
+.settings-status-pill {
+  margin-left: auto;
+  padding: 5px 9px;
+  border: 1px solid var(--color-rule);
+  color: var(--color-secondary);
+  background: var(--color-canvas);
+  font-size: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.settings-status-pill.is-live {
+  border-color: rgb(52 211 153 / 40%);
+  color: #86efac;
+  background: rgb(52 211 153 / 10%);
+}
+
+.settings-webhook-box {
+  display: grid;
+  gap: 7px;
+  padding: 11px 12px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-canvas);
+  font-size: 9px;
+  color: var(--color-secondary);
+}
+
+.settings-webhook-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.settings-webhook-row code {
+  overflow-wrap: anywhere;
+  color: var(--color-cream);
+  font-size: 9px;
 }
 
 .settings-form-actions {
@@ -257,6 +331,10 @@
 }
 
 @media (max-width: 900px) {
+  .settings-upi-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .settings-request-card {
     grid-template-columns: minmax(0, 1fr);
   }

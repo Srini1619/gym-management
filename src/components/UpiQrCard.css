@@ -1,0 +1,165 @@
+.upi-qr-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-panel);
+}
+
+.upi-qr-card-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-secondary);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.upi-qr-card-empty svg {
+  flex: 0 0 auto;
+  color: var(--color-primary-hover);
+}
+
+.upi-qr-card-empty p {
+  margin: 0;
+}
+
+.upi-qr-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--color-primary-hover);
+}
+
+.upi-qr-card-head > div {
+  display: grid;
+  gap: 3px;
+}
+
+.upi-qr-card-head strong {
+  color: var(--color-cream);
+  font-size: 11px;
+}
+
+.upi-qr-card-head small {
+  color: var(--color-secondary);
+  font-size: 8px;
+  line-height: 1.45;
+}
+
+.upi-qr-card-body {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.upi-qr-card.is-compact .upi-qr-card-body {
+  grid-template-columns: 124px minmax(0, 1fr);
+  gap: 13px;
+}
+
+.upi-qr-card-image,
+.upi-qr-card-placeholder {
+  display: block;
+  width: 148px;
+  height: 148px;
+  padding: 7px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-cream);
+  object-fit: contain;
+}
+
+.upi-qr-card.is-compact .upi-qr-card-image,
+.upi-qr-card.is-compact .upi-qr-card-placeholder {
+  width: 124px;
+  height: 124px;
+}
+
+.upi-qr-card-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--color-canvas);
+  font-size: 9px;
+  text-align: center;
+}
+
+.upi-qr-card-meta {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.upi-qr-card-payee {
+  color: var(--color-cream);
+  font-size: 11px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.upi-qr-card-amount {
+  color: var(--color-primary-hover);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.upi-qr-card-copy {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--color-rule);
+  color: var(--color-cream);
+  background: var(--color-canvas);
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.upi-qr-card-copy:hover {
+  border-color: var(--color-primary);
+}
+
+.upi-qr-card-copy > span {
+  overflow-wrap: anywhere;
+}
+
+.upi-qr-card-copy-note {
+  color: #86efac;
+  font-size: 8px;
+}
+
+.upi-qr-card-app-link {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--color-primary);
+  color: var(--color-cream);
+  background: var(--color-primary);
+  font-size: 9px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.upi-qr-card-app-link:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+
+@media (max-width: 480px) {
+  .upi-qr-card-body,
+  .upi-qr-card.is-compact .upi-qr-card-body {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .upi-qr-card-meta {
+    justify-items: center;
+  }
+}

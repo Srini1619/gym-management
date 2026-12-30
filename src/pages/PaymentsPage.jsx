@@ -1,23 +1,48 @@
-import { useEffect, useState } from 'react'
-import { CalendarDays, CreditCard, Receipt, Search, WalletCards, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Banknote,
+  CalendarDays,
+  CreditCard,
+  QrCode,
+  Receipt,
+  RefreshCw,
+  Search,
+  WalletCards,
+  X,
+  Zap,
+} from 'lucide-react'
+import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate, localDateISO } from '../lib/membership'
 import { PAYMENT_METHODS, paymentAmountError } from '../lib/payments'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
+import { loadRazorpayCheckoutScript } from '../lib/upi'
 import {
   buildGymInvoiceParams,
   isWhatsAppSendSuccessful,
   whatsappFunctionErrorMessage,
 } from '../lib/whatsapp'
 import '../Modules.css'
+import './PaymentsPage.css'
 
 const PAGE_SIZE = 50
 const PAYMENT_COLUMNS =
   'id,receipt_number,member_id,member_name,roll_number,membership_plan,membership_start_date,membership_end_date,amount,payment_date,method,notes,created_at'
+const PAYMENT_COLUMNS_WITH_TX = `${PAYMENT_COLUMNS},transaction_id`
 
 const emptySummary = {
   pending_fees: 0,
   collected_today: 0,
   monthly_revenue: 0,
+}
+
+const emptyMethodTotals = {
+  cash_today: 0,
+  cash_month: 0,
+  cash_count: 0,
+  upi_today: 0,
+  upi_month: 0,
+  upi_count: 0,
+  other_month: 0,
 }
 
 function errorText(error, fallback) {
@@ -31,11 +56,29 @@ function receiptFromPayment(payment) {
   }
 }
 
+function paymentSourceLabel(payment) {
+  if (payment.method === 'cash') {
+    return 'Manual Cash'
+  }
+  if (payment.method === 'upi') {
+    if (String(payment.notes ?? '').includes('Razorpay')) {
+      return 'Auto (Razorpay)'
+    }
+    if (String(payment.notes ?? '').includes('UTR')) {
+      return 'UPI Verified'
+    }
+    return 'UPI Entry'
+  }
+  return 'Recorded'
+}
+
 export default function PaymentsPage({ supabase }) {
   const today = localDateISO()
   const [summary, setSummary] = useState(emptySummary)
+  const [methodTotals, setMethodTotals] = useState(emptyMethodTotals)
   const [summaryState, setSummaryState] = useState(supabase ? 'loading' : 'unconfigured')
   const [summaryError, setSummaryError] = useState('')
+  const [upiSettings, setUpiSettings] = useState(null)
   const [balances, setBalances] = useState([])
   const [balancePage, setBalancePage] = useState(0)
   const [balanceHasMore, setBalanceHasMore] = useState(false)
@@ -47,12 +90,17 @@ export default function PaymentsPage({ supabase }) {
   const [paymentHasMore, setPaymentHasMore] = useState(false)
   const [paymentState, setPaymentState] = useState(supabase ? 'loading' : 'unconfigured')
   const [paymentError, setPaymentError] = useState('')
+  const [historyFilter, setHistoryFilter] = useState('all')
   const [selectedMonth, setSelectedMonth] = useState(today.slice(0, 7))
   const [dailyCollections, setDailyCollections] = useState([])
   const [reportState, setReportState] = useState(supabase ? 'loading' : 'unconfigured')
   const [reportError, setReportError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [paymentTarget, setPaymentTarget] = useState(null)
+  const [scannerTarget, setScannerTarget] = useState(null)
+  const [scannerBusy, setScannerBusy] = useState(false)
+  const [scannerMessage, setScannerMessage] = useState('')
+  const [scannerError, setScannerError] = useState('')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentDate, setPaymentDate] = useState(today)
   const [paymentMethod, setPaymentMethod] = useState('cash')
@@ -60,6 +108,39 @@ export default function PaymentsPage({ supabase }) {
   const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
   const [receipt, setReceipt] = useState(null)
+
+  useEffect(() => {
+    if (!supabase) {
+      return undefined
+    }
+    let cancelled = false
+    supabase
+      .from('gym_public_settings')
+      .select('upi_id,upi_payee_name,razorpay_enabled,razorpay_key_id')
+      .eq('id', true)
+      .maybeSingle()
+      .then(async ({ data, error }) => {
+        if (cancelled) {
+          return
+        }
+        if (error) {
+          const fallback = await supabase
+            .from('gym_public_settings')
+            .select('upi_id,upi_payee_name')
+            .eq('id', true)
+            .maybeSingle()
+          if (!cancelled && !fallback.error) {
+            setUpiSettings(fallback.data)
+          }
+          return
+        }
+        setUpiSettings(data)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, refreshKey])
 
   useEffect(() => {
     if (!supabase) {
@@ -73,9 +154,10 @@ export default function PaymentsPage({ supabase }) {
       setSummaryError('')
 
       try {
-        const { data, error } = await supabase.rpc('get_payment_summary', {
-          p_as_of: today,
-        })
+        const [{ data, error }, totalsResult] = await Promise.all([
+          supabase.rpc('get_payment_summary', { p_as_of: today }),
+          supabase.rpc('get_payment_method_totals', { p_as_of: today }),
+        ])
         if (error) {
           throw new Error(error.message)
         }
@@ -84,6 +166,11 @@ export default function PaymentsPage({ supabase }) {
         }
         if (!cancelled) {
           setSummary(data[0])
+          if (!totalsResult.error && totalsResult.data?.[0]) {
+            setMethodTotals(totalsResult.data[0])
+          } else {
+            setMethodTotals(emptyMethodTotals)
+          }
           setSummaryState('ready')
         }
       } catch (error) {
@@ -153,18 +240,26 @@ export default function PaymentsPage({ supabase }) {
       setPaymentError('')
 
       try {
-        const { data, error } = await supabase
+        let query = await supabase
           .from('payments')
-          .select(PAYMENT_COLUMNS)
+          .select(PAYMENT_COLUMNS_WITH_TX)
           .order('payment_date', { ascending: false })
           .order('created_at', { ascending: false })
           .range(paymentPage * PAGE_SIZE, (paymentPage + 1) * PAGE_SIZE - 1)
-        if (error) {
-          throw new Error(error.message)
+        if (query.error) {
+          query = await supabase
+            .from('payments')
+            .select(PAYMENT_COLUMNS)
+            .order('payment_date', { ascending: false })
+            .order('created_at', { ascending: false })
+            .range(paymentPage * PAGE_SIZE, (paymentPage + 1) * PAGE_SIZE - 1)
+        }
+        if (query.error) {
+          throw new Error(query.error.message)
         }
 
         if (!cancelled) {
-          const pageRows = data ?? []
+          const pageRows = query.data ?? []
           setPayments((current) =>
             paymentPage === 0 ? pageRows : [...current, ...pageRows],
           )
@@ -222,13 +317,92 @@ export default function PaymentsPage({ supabase }) {
     }
   }, [supabase, selectedMonth, refreshKey])
 
-  function openPayment(member) {
+  const filteredPayments = useMemo(() => {
+    if (historyFilter === 'all') {
+      return payments
+    }
+    if (historyFilter === 'other') {
+      return payments.filter((payment) => payment.method !== 'cash' && payment.method !== 'upi')
+    }
+    return payments.filter((payment) => payment.method === historyFilter)
+  }, [historyFilter, payments])
+
+  const cashTotalLoaded = useMemo(
+    () => payments.filter((p) => p.method === 'cash').reduce((sum, p) => sum + Number(p.amount || 0), 0),
+    [payments],
+  )
+  const upiTotalLoaded = useMemo(
+    () => payments.filter((p) => p.method === 'upi').reduce((sum, p) => sum + Number(p.amount || 0), 0),
+    [payments],
+  )
+
+  function openCashPayment(member) {
     setPaymentTarget(member)
     setPaymentAmount(Number(member.balance_due).toFixed(2))
     setPaymentDate(today)
     setPaymentMethod('cash')
     setPaymentNotes('')
     setActionError('')
+  }
+
+  function openGpayScanner(member) {
+    setScannerTarget(member)
+    setScannerError('')
+    setScannerMessage('')
+  }
+
+  function refreshAll() {
+    setBalancePage(0)
+    setPaymentPage(0)
+    setRefreshKey((current) => current + 1)
+  }
+
+  async function startRazorpayForMember(member) {
+    if (!supabase || !member) {
+      return
+    }
+    setScannerBusy(true)
+    setScannerError('')
+    setScannerMessage('')
+    try {
+      const { data, error } = await supabase.functions.invoke('create-razorpay-order', {
+        body: {
+          orderType: 'member_dues',
+          memberId: member.member_id,
+          amount: Number(member.balance_due),
+        },
+      })
+      if (error) {
+        throw new Error(error.message || 'Could not start Razorpay checkout.')
+      }
+      if (!data?.orderId || !data?.keyId) {
+        throw new Error(data?.error || 'Razorpay order details were incomplete.')
+      }
+
+      const Razorpay = await loadRazorpayCheckoutScript()
+      const checkout = new Razorpay({
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency || 'INR',
+        name: upiSettings?.upi_payee_name || 'GYM Management',
+        description: `Member #${member.roll_number} - ${member.membership_plan}`,
+        order_id: data.orderId,
+        prefill: {
+          name: member.full_name,
+          contact: member.phone_number,
+        },
+        theme: { color: '#E63946' },
+        handler() {
+          setScannerMessage('Payment received! Webhook will auto-record this GPay / UPI payment in a few seconds.')
+          setTimeout(refreshAll, 2500)
+        },
+      })
+      checkout.open()
+    } catch (error) {
+      setScannerError(errorText(error, 'Could not launch Razorpay GPay / UPI checkout.'))
+    } finally {
+      setScannerBusy(false)
+    }
   }
 
   async function recordPayment(event) {
@@ -317,13 +491,7 @@ export default function PaymentsPage({ supabase }) {
         whatsappMessage,
         whatsappError,
       })
-      setBalancePage(0)
-      setPaymentPage(0)
-      setBalanceState('loading')
-      setPaymentState('loading')
-      setSummaryState('loading')
-      setReportState('loading')
-      setRefreshKey((current) => current + 1)
+      refreshAll()
     } catch (error) {
       setActionError(errorText(error, 'The payment could not be recorded.'))
     } finally {
@@ -335,6 +503,9 @@ export default function PaymentsPage({ supabase }) {
     (total, collection) => total + Number(collection.total_amount),
     0,
   )
+  const displayCashMonth = Number(methodTotals.cash_month) || cashTotalLoaded
+  const displayUpiMonth = Number(methodTotals.upi_month) || upiTotalLoaded
+  const hasRazorpay = Boolean(upiSettings?.razorpay_enabled && upiSettings?.razorpay_key_id)
 
   return (
     <div className="dashboard-content payment-page">
@@ -342,7 +513,20 @@ export default function PaymentsPage({ supabase }) {
         <div>
           <p className="panel-kicker">Fees and collections</p>
           <h1 id="payments-heading">Payments</h1>
-          <p className="welcome-subtitle">Record dues, review collections, and open receipts.</p>
+          <p className="welcome-subtitle">
+            Cash is recorded manually; GPay / UPI uses your live scanner & automatic Razorpay webhook tracking.
+          </p>
+        </div>
+        <div className="payment-cash-header-actions">
+          <button
+            className="secondary-button"
+            disabled={!supabase || summaryState === 'loading'}
+            onClick={refreshAll}
+            type="button"
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Refresh
+          </button>
         </div>
       </section>
 
@@ -359,34 +543,61 @@ export default function PaymentsPage({ supabase }) {
         </div>
       )}
 
-      <section className="payment-summary" aria-label="Payment summary">
-        {[
-          { label: 'Pending fees', value: summary.pending_fees, icon: WalletCards, tone: 'gold' },
-          { label: 'Collected today', value: summary.collected_today, icon: CalendarDays, tone: 'green' },
-          { label: 'Month to date', value: summary.monthly_revenue, icon: CreditCard, tone: '' },
-        ].map(({ label, value, icon: Icon, tone }) => (
-          <article className="metric-card payment-summary-card" key={label}>
-            <div className="metric-heading">
-              <span>{label}</span>
-              <span className={`metric-icon${tone ? ` metric-icon-${tone}` : ''}`}>
-                <Icon size={16} aria-hidden="true" />
-              </span>
-            </div>
-            <p className="metric-value">
-              {summaryState === 'ready' ? formatCurrency(value) : '—'}
-            </p>
-            <p className="metric-footnote">
-              {label === 'Pending fees' ? 'Remaining on current memberships' : 'Recorded payment transactions'}
-            </p>
-          </article>
-        ))}
+      <section className="payment-summary payment-summary-4" aria-label="Payment summary">
+        <article className="metric-card payment-summary-card">
+          <div className="metric-heading">
+            <span>Pending fees</span>
+            <span className="metric-icon metric-icon-gold"><WalletCards size={16} aria-hidden="true" /></span>
+          </div>
+          <p className="metric-value">
+            {summaryState === 'ready' ? formatCurrency(summary.pending_fees) : '—'}
+          </p>
+          <p className="metric-footnote">Remaining on current memberships</p>
+        </article>
+
+        <article className="metric-card payment-summary-card">
+          <div className="metric-heading">
+            <span>Cash (Month)</span>
+            <span className="metric-icon"><Banknote size={16} aria-hidden="true" /></span>
+          </div>
+          <p className="metric-value">
+            {summaryState === 'ready' ? formatCurrency(displayCashMonth) : '—'}
+          </p>
+          <p className="metric-footnote">
+            Today: {formatCurrency(methodTotals.cash_today)} · Manual entries
+          </p>
+        </article>
+
+        <article className="metric-card payment-summary-card">
+          <div className="metric-heading">
+            <span>GPay / UPI (Month)</span>
+            <span className="metric-icon metric-icon-green"><QrCode size={16} aria-hidden="true" /></span>
+          </div>
+          <p className="metric-value">
+            {summaryState === 'ready' ? formatCurrency(displayUpiMonth) : '—'}
+          </p>
+          <p className="metric-footnote">
+            Today: {formatCurrency(methodTotals.upi_today)} · {hasRazorpay ? 'Auto webhook ON' : 'Scanner / UTR'}
+          </p>
+        </article>
+
+        <article className="metric-card payment-summary-card">
+          <div className="metric-heading">
+            <span>Total this month</span>
+            <span className="metric-icon"><CalendarDays size={16} aria-hidden="true" /></span>
+          </div>
+          <p className="metric-value">
+            {summaryState === 'ready' ? formatCurrency(summary.monthly_revenue) : '—'}
+          </p>
+          <p className="metric-footnote">Today total: {formatCurrency(summary.collected_today)}</p>
+        </article>
       </section>
 
       <section className="panel payment-balances-panel" aria-label="Member fee balances">
         <div className="payment-toolbar">
           <div>
             <p className="panel-kicker">Member balances</p>
-            <h2>Outstanding fees</h2>
+            <h2>Collect Cash or show GPay / UPI Scanner</h2>
           </div>
           <label className="member-search payment-search">
             <Search size={16} aria-hidden="true" />
@@ -423,7 +634,7 @@ export default function PaymentsPage({ supabase }) {
                 <th scope="col">Fee</th>
                 <th scope="col">Paid</th>
                 <th scope="col">Balance</th>
-                <th scope="col">Action</th>
+                <th scope="col">Collect Payment</th>
               </tr>
             </thead>
             <tbody>
@@ -447,15 +658,30 @@ export default function PaymentsPage({ supabase }) {
                       </span>
                     </td>
                     <td>
-                      <button
-                        className="secondary-button payment-record-button"
-                        disabled={balanceState !== 'ready' || balance <= 0}
-                        onClick={() => openPayment(member)}
-                        type="button"
-                      >
-                        <CreditCard size={13} aria-hidden="true" />
-                        {balance > 0 ? 'Record payment' : 'Settled'}
-                      </button>
+                      {balance > 0 ? (
+                        <div className="payment-row-actions">
+                          <button
+                            className="secondary-button payment-record-button"
+                            disabled={balanceState !== 'ready'}
+                            onClick={() => openCashPayment(member)}
+                            type="button"
+                          >
+                            <Banknote size={13} aria-hidden="true" />
+                            Cash
+                          </button>
+                          <button
+                            className="payment-upi-button"
+                            disabled={balanceState !== 'ready'}
+                            onClick={() => openGpayScanner(member)}
+                            type="button"
+                          >
+                            <QrCode size={13} aria-hidden="true" />
+                            GPay QR
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="payment-balance-settled">Settled</span>
+                      )}
                     </td>
                   </tr>
                 )
@@ -483,6 +709,114 @@ export default function PaymentsPage({ supabase }) {
               type="button"
             >
               Load more members
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="panel payment-history-panel" aria-label="Separate Cash and GPay payment history">
+        <div className="payment-toolbar">
+          <div>
+            <p className="panel-kicker">Separated ledgers</p>
+            <h2>Payment history</h2>
+          </div>
+          <div className="payment-method-tabs" role="tablist" aria-label="Filter payments by method">
+            {[
+              { id: 'all', label: `All (${payments.length})` },
+              { id: 'cash', label: 'Cash (Manual)' },
+              { id: 'upi', label: 'GPay / UPI (Auto)' },
+              { id: 'other', label: 'Other' },
+            ].map((tab) => (
+              <button
+                aria-selected={historyFilter === tab.id}
+                className={`payment-method-tab${historyFilter === tab.id ? ' is-active' : ''}`}
+                key={tab.id}
+                onClick={() => setHistoryFilter(tab.id)}
+                role="tab"
+                type="button"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {paymentError && (
+          <div className="data-notice data-notice-error payment-inline-error" role="alert">
+            <strong>Payment history could not be loaded.</strong>
+            <span>{paymentError}</span>
+          </div>
+        )}
+        <div className="members-table-wrap">
+          <table className="members-table payment-history-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Member</th>
+                <th scope="col">Receipt</th>
+                <th scope="col">Method & Source</th>
+                <th scope="col">Amount</th>
+                <th scope="col">View</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredPayments.map((payment) => (
+                <tr key={payment.id}>
+                  <td>{formatDate(payment.payment_date)}</td>
+                  <td>
+                    <strong className="payment-member-name">{payment.member_name}</strong>
+                    <small className="payment-member-roll">{payment.roll_number} · {payment.membership_plan}</small>
+                  </td>
+                  <td>{payment.receipt_number}</td>
+                  <td>
+                    <span className={`payment-method-badge ${payment.method === 'upi' ? 'is-upi' : payment.method === 'cash' ? 'is-cash' : ''}`}>
+                      {payment.method === 'upi' ? 'GPay / UPI' : PAYMENT_METHODS.find((item) => item.value === payment.method)?.label ?? payment.method}
+                    </span>
+                    <small className="payment-source-note">
+                      {paymentSourceLabel(payment)}
+                      {payment.transaction_id ? ` · ${payment.transaction_id}` : ''}
+                    </small>
+                  </td>
+                  <td className="table-fee">{formatCurrency(payment.amount)}</td>
+                  <td>
+                    <button
+                      aria-label={`View receipt ${payment.receipt_number}`}
+                      className="attendance-history-button"
+                      onClick={() => setReceipt(receiptFromPayment(payment))}
+                      type="button"
+                    >
+                      <Receipt size={13} aria-hidden="true" />
+                      Receipt
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {paymentState === 'loading' && <p className="table-message">Loading payment history…</p>}
+        {paymentState === 'ready' && filteredPayments.length === 0 && (
+          <p className="table-message">
+            {historyFilter === 'cash'
+              ? 'No Cash payments recorded yet.'
+              : historyFilter === 'upi'
+                ? 'No GPay / UPI payments recorded yet.'
+                : 'No payments have been recorded yet.'}
+          </p>
+        )}
+        {paymentState === 'error' && (
+          <p className="table-message table-message-error">Resolve the database error above to load history.</p>
+        )}
+        {paymentHasMore && paymentState === 'ready' && (
+          <div className="members-load-more">
+            <button
+              className="secondary-button"
+              onClick={() => {
+                setPaymentState('loading')
+                setPaymentPage((current) => current + 1)
+              }}
+              type="button"
+            >
+              Load older payments
             </button>
           </div>
         )}
@@ -555,82 +889,6 @@ export default function PaymentsPage({ supabase }) {
         )}
       </section>
 
-      <section className="panel payment-history-panel" aria-label="Payment history">
-        <div className="payment-toolbar">
-          <div>
-            <p className="panel-kicker">Recorded transactions</p>
-            <h2>Payment history</h2>
-          </div>
-          <span className="sample-tag live-tag">{paymentState === 'ready' ? 'Live' : 'Database'}</span>
-        </div>
-        {paymentError && (
-          <div className="data-notice data-notice-error payment-inline-error" role="alert">
-            <strong>Payment history could not be loaded.</strong>
-            <span>{paymentError}</span>
-          </div>
-        )}
-        <div className="members-table-wrap">
-          <table className="members-table payment-history-table">
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Member</th>
-                <th scope="col">Receipt</th>
-                <th scope="col">Method</th>
-                <th scope="col">Amount</th>
-                <th scope="col">View</th>
-              </tr>
-            </thead>
-            <tbody>
-              {payments.map((payment) => (
-                <tr key={payment.id}>
-                  <td>{formatDate(payment.payment_date)}</td>
-                  <td>
-                    <strong className="payment-member-name">{payment.member_name}</strong>
-                    <small className="payment-member-roll">{payment.roll_number} · {payment.membership_plan}</small>
-                  </td>
-                  <td>{payment.receipt_number}</td>
-                  <td>{PAYMENT_METHODS.find((item) => item.value === payment.method)?.label ?? payment.method}</td>
-                  <td className="table-fee">{formatCurrency(payment.amount)}</td>
-                  <td>
-                    <button
-                      aria-label={`View receipt ${payment.receipt_number}`}
-                      className="attendance-history-button"
-                      onClick={() => setReceipt(receiptFromPayment(payment))}
-                      type="button"
-                    >
-                      <Receipt size={13} aria-hidden="true" />
-                      Receipt
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {paymentState === 'loading' && <p className="table-message">Loading payment history…</p>}
-        {paymentState === 'ready' && payments.length === 0 && (
-          <p className="table-message">No payments have been recorded yet.</p>
-        )}
-        {paymentState === 'error' && (
-          <p className="table-message table-message-error">Resolve the database error above to load history.</p>
-        )}
-        {paymentHasMore && paymentState === 'ready' && (
-          <div className="members-load-more">
-            <button
-              className="secondary-button"
-              onClick={() => {
-                setPaymentState('loading')
-                setPaymentPage((current) => current + 1)
-              }}
-              type="button"
-            >
-              Load older payments
-            </button>
-          </div>
-        )}
-      </section>
-
       {paymentTarget && (
         <div className="modal-backdrop">
           <section
@@ -641,10 +899,10 @@ export default function PaymentsPage({ supabase }) {
           >
             <div className="dialog-heading">
               <div>
-                <p className="panel-kicker">Record a transaction</p>
-                <h2 id="payment-dialog-heading">Member payment</h2>
+                <p className="panel-kicker">Manual Cash / Offline Record</p>
+                <h2 id="payment-dialog-heading">Record payment</h2>
                 <p className="payment-dialog-member">
-                  {paymentTarget.full_name} · {paymentTarget.roll_number}
+                  {paymentTarget.full_name} · #{paymentTarget.roll_number}
                 </p>
               </div>
               <button
@@ -686,9 +944,10 @@ export default function PaymentsPage({ supabase }) {
               <label className="form-field">
                 <span>Method</span>
                 <select onChange={(event) => setPaymentMethod(event.target.value)} value={paymentMethod}>
-                  {PAYMENT_METHODS.map((method) => (
+                  {PAYMENT_METHODS.filter((method) => method.value !== 'upi').map((method) => (
                     <option key={method.value} value={method.value}>{method.label}</option>
                   ))}
+                  <option value="upi">UPI (Manual override)</option>
                 </select>
               </label>
               <label className="form-field">
@@ -696,6 +955,7 @@ export default function PaymentsPage({ supabase }) {
                 <input
                   maxLength={280}
                   onChange={(event) => setPaymentNotes(event.target.value)}
+                  placeholder="Received at reception desk"
                   type="text"
                   value={paymentNotes}
                 />
@@ -716,7 +976,8 @@ export default function PaymentsPage({ supabase }) {
                   Cancel
                 </button>
                 <button className="primary-button" disabled={saving} type="submit">
-                  {saving ? 'Recording…' : 'Record payment'}
+                  <CreditCard size={14} aria-hidden="true" />
+                  {saving ? 'Recording…' : 'Record Cash payment'}
                 </button>
               </div>
             </form>
@@ -724,12 +985,102 @@ export default function PaymentsPage({ supabase }) {
         </div>
       )}
 
+      {scannerTarget && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setScannerTarget(null)
+            }
+          }}
+        >
+          <section
+            aria-labelledby="scanner-dialog-heading"
+            aria-modal="true"
+            className="member-dialog payment-scanner-dialog"
+            role="dialog"
+          >
+            <div className="dialog-heading">
+              <div>
+                <p className="panel-kicker">GPay / UPI Scanner</p>
+                <h2 id="scanner-dialog-heading">{scannerTarget.full_name}</h2>
+                <p className="payment-dialog-member">
+                  Roll #{scannerTarget.roll_number} · {scannerTarget.membership_plan}
+                </p>
+              </div>
+              <button
+                aria-label="Close GPay scanner"
+                className="icon-button"
+                onClick={() => setScannerTarget(null)}
+                type="button"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <UpiQrCard
+              amount={scannerTarget.balance_due}
+              heading={`Scan to pay ${formatCurrency(scannerTarget.balance_due)}`}
+              note={`Gym Roll ${scannerTarget.roll_number}`}
+              payeeName={upiSettings?.upi_payee_name}
+              subtitle="Direct scanner using your configured UPI ID & custom payee name."
+              upiId={upiSettings?.upi_id}
+            />
+
+            <div className="payment-scanner-actions">
+              {hasRazorpay && (
+                <button
+                  className="primary-button"
+                  disabled={scannerBusy}
+                  onClick={() => startRazorpayForMember(scannerTarget)}
+                  type="button"
+                >
+                  <Zap size={14} aria-hidden="true" />
+                  {scannerBusy ? 'Opening Razorpay…' : `Auto-record via Razorpay GPay (${formatCurrency(scannerTarget.balance_due)})`}
+                </button>
+              )}
+              {scannerError && (
+                <div className="data-notice data-notice-error" role="alert"><strong>{scannerError}</strong></div>
+              )}
+              {scannerMessage && (
+                <div className="data-notice settings-success" role="status"><strong>{scannerMessage}</strong></div>
+              )}
+              <p className="payment-scanner-note">
+                {hasRazorpay
+                  ? 'Payments completed through Razorpay automatically record under GPay / UPI via webhook.'
+                  : 'For 100% automatic recording after GPay scan, enable Razorpay webhook automation in Settings.'}
+              </p>
+              <div className="dialog-actions">
+                <button
+                  className="secondary-button"
+                  onClick={() => {
+                    const target = scannerTarget
+                    setScannerTarget(null)
+                    openCashPayment(target)
+                    setPaymentMethod('upi')
+                  }}
+                  type="button"
+                >
+                  Record UPI manually
+                </button>
+                <button className="secondary-button" onClick={() => setScannerTarget(null)} type="button">
+                  Close
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {receipt && (
-        <div className="modal-backdrop" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) {
-            setReceipt(null)
-          }
-        }}>
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setReceipt(null)
+            }
+          }}
+        >
           <section
             aria-labelledby="payment-receipt-heading"
             aria-modal="true"

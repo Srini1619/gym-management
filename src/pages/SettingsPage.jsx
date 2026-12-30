@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, CircleAlert, CreditCard, RefreshCw, Save, ShieldCheck, X } from 'lucide-react'
+import { Check, CircleAlert, Copy, CreditCard, RefreshCw, Save, ShieldCheck, Webhook, X } from 'lucide-react'
+import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
-import { validateUpiSettings } from '../lib/upi'
+import { validateRazorpaySettings, validateUpiSettings } from '../lib/upi'
 import {
   buildGymInvoiceParams,
   isWhatsAppSendSuccessful,
@@ -28,19 +29,33 @@ function isWhatsappFailure(data) {
   )
 }
 
+function getWebhookUrl() {
+  const base = String(import.meta.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '')
+  return base ? `${base}/functions/razorpay-webhook` : ''
+}
+
 export default function SettingsPage({ supabase, userId }) {
   const [upiId, setUpiId] = useState('')
   const [payeeName, setPayeeName] = useState('')
+  const [previewAmount, setPreviewAmount] = useState('1')
+  const [razorpayEnabled, setRazorpayEnabled] = useState(false)
+  const [razorpayKeyId, setRazorpayKeyId] = useState('')
   const [settingsState, setSettingsState] = useState(supabase ? 'loading' : 'unconfigured')
   const [settingsError, setSettingsError] = useState('')
   const [saveState, setSaveState] = useState('idle')
   const [saveMessage, setSaveMessage] = useState('')
+  const [razorpayError, setRazorpayError] = useState('')
+  const [razorpayMessage, setRazorpayMessage] = useState('')
+  const [razorpaySaving, setRazorpaySaving] = useState(false)
+  const [webhookCopied, setWebhookCopied] = useState('')
   const [requests, setRequests] = useState([])
   const [requestsState, setRequestsState] = useState(supabase ? 'loading' : 'unconfigured')
   const [requestsError, setRequestsError] = useState('')
   const [reviewingId, setReviewingId] = useState('')
   const [reviewMessage, setReviewMessage] = useState('')
   const [reviewError, setReviewError] = useState('')
+
+  const webhookUrl = getWebhookUrl()
 
   useEffect(() => {
     if (!supabase) {
@@ -112,15 +127,34 @@ export default function SettingsPage({ supabase, userId }) {
       try {
         const { data, error } = await supabase
           .from('gym_public_settings')
-          .select('upi_id,upi_payee_name')
+          .select('upi_id,upi_payee_name,razorpay_enabled,razorpay_key_id')
           .eq('id', true)
           .maybeSingle()
+
         if (error) {
-          throw new Error(error.message)
+          // Fallback if migration 000011 has not been applied yet
+          const fallback = await supabase
+            .from('gym_public_settings')
+            .select('upi_id,upi_payee_name')
+            .eq('id', true)
+            .maybeSingle()
+          if (fallback.error) {
+            throw new Error(fallback.error.message)
+          }
+          if (!cancelled) {
+            setUpiId(fallback.data?.upi_id ?? '')
+            setPayeeName(fallback.data?.upi_payee_name ?? '')
+            setRazorpayError('Apply migration 20261230000011_razorpay_upi_automation.sql in Supabase to enable Razorpay settings.')
+            setSettingsState('ready')
+          }
+          return
         }
+
         if (!cancelled) {
           setUpiId(data?.upi_id ?? '')
           setPayeeName(data?.upi_payee_name ?? '')
+          setRazorpayEnabled(Boolean(data?.razorpay_enabled))
+          setRazorpayKeyId(data?.razorpay_key_id ?? '')
           setSettingsState('ready')
         }
       } catch (error) {
@@ -167,12 +201,66 @@ export default function SettingsPage({ supabase, userId }) {
       setUpiId(upiId.trim())
       setPayeeName(payeeName.trim())
       setSaveMessage(upiId.trim()
-        ? 'UPI payment details saved. They are now available on /join.'
+        ? 'Real UPI ID and custom payee name saved. Scanner is now live on /join, Payments, and Member Portal.'
         : 'UPI payment option disabled. Cash requests remain available.')
     } catch (error) {
       setSettingsError(errorText(error, 'UPI payment settings could not be saved.'))
     } finally {
       setSaveState('idle')
+    }
+  }
+
+  async function saveRazorpaySettings(event) {
+    event.preventDefault()
+    setRazorpayError('')
+    setRazorpayMessage('')
+    const validationError = validateRazorpaySettings(razorpayEnabled, razorpayKeyId)
+    if (validationError) {
+      setRazorpayError(validationError)
+      return
+    }
+    if (!supabase) {
+      setRazorpayError('Connect Supabase before saving Razorpay settings.')
+      return
+    }
+
+    setRazorpaySaving(true)
+    try {
+      const cleanKey = razorpayKeyId.trim() || null
+      const { error } = await supabase
+        .from('gym_public_settings')
+        .upsert({
+          id: true,
+          razorpay_enabled: Boolean(razorpayEnabled && cleanKey),
+          razorpay_key_id: cleanKey,
+          updated_by: userId || null,
+        }, { onConflict: 'id' })
+      if (error) {
+        throw new Error(error.message)
+      }
+      setRazorpayKeyId(cleanKey ?? '')
+      setRazorpayMessage(
+        razorpayEnabled && cleanKey
+          ? 'Automatic Razorpay GPay / UPI enabled. Webhook-captured payments will record automatically in Payments.'
+          : 'Razorpay auto-capture disabled. Direct UPI QR scanner + manual verification remains available.',
+      )
+    } catch (error) {
+      setRazorpayError(errorText(error, 'Razorpay settings could not be saved. Apply migration 20261230000011_razorpay_upi_automation.sql first.'))
+    } finally {
+      setRazorpaySaving(false)
+    }
+  }
+
+  async function copyWebhookUrl() {
+    if (!webhookUrl) {
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(webhookUrl)
+      setWebhookCopied('Copied!')
+      setTimeout(() => setWebhookCopied(''), 2000)
+    } catch {
+      setWebhookCopied('Select and copy manually.')
     }
   }
 
@@ -261,13 +349,17 @@ export default function SettingsPage({ supabase, userId }) {
     }
   }
 
+  const parsedPreviewAmount = Number(previewAmount) > 0 ? Number(previewAmount) : 1
+
   return (
     <div className="dashboard-content settings-page">
       <section className="welcome-row settings-welcome" aria-labelledby="settings-heading">
         <div>
           <p className="panel-kicker">Gym configuration</p>
           <h1 id="settings-heading">Settings</h1>
-          <p className="welcome-subtitle">Manage public payment details and review UPI enrollment claims.</p>
+          <p className="welcome-subtitle">
+            Set your real UPI ID, custom payee name, automatic Razorpay webhook, and review pending UPI claims.
+          </p>
         </div>
       </section>
 
@@ -275,12 +367,14 @@ export default function SettingsPage({ supabase, userId }) {
         <div className="settings-panel-heading">
           <span className="settings-panel-icon"><CreditCard size={18} aria-hidden="true" /></span>
           <div>
-            <p className="panel-kicker">Public payment option</p>
-            <h2 id="upi-settings-heading">UPI / GPay Payment Settings</h2>
+            <p className="panel-kicker">Direct UPI scanner</p>
+            <h2 id="upi-settings-heading">Real UPI / GPay ID & Custom Name</h2>
           </div>
         </div>
         <p className="settings-copy">
-          These details appear on the public /join page and QR. Never enter a payment password, PIN, or bank secret here.
+          Your real UPI ID and custom business/payee name appear inside the live GPay/UPI QR scanner on{' '}
+          <strong>/join</strong>, <strong>Payments</strong>, and the <strong>Member Portal</strong>.
+          Never enter a UPI PIN, password, or bank secret here.
         </p>
         {settingsState === 'error' && (
           <div className="data-notice data-notice-error" role="alert">
@@ -293,45 +387,153 @@ export default function SettingsPage({ supabase, userId }) {
           <div className="data-notice data-notice-error" role="alert"><strong>{settingsError}</strong></div>
         )}
         {saveMessage && <div className="data-notice settings-success" role="status"><strong>{saveMessage}</strong></div>}
-        <form className="settings-upi-form" onSubmit={saveSettings}>
+
+        <div className="settings-upi-layout">
+          <form className="settings-upi-form" onSubmit={saveSettings}>
+            <label className="form-field">
+              <span>Real UPI ID (GPay / PhonePe / Bank VPA)</span>
+              <input
+                autoComplete="off"
+                maxLength={320}
+                onChange={(event) => {
+                  setUpiId(event.target.value)
+                  setSettingsError('')
+                  setSaveMessage('')
+                }}
+                placeholder="yourname@okaxis"
+                spellCheck={false}
+                value={upiId}
+              />
+            </label>
+            <label className="form-field">
+              <span>Custom Gym / Payee Name</span>
+              <input
+                autoComplete="organization"
+                maxLength={100}
+                onChange={(event) => {
+                  setPayeeName(event.target.value)
+                  setSettingsError('')
+                  setSaveMessage('')
+                }}
+                placeholder="e.g. Iron Beast Fitness"
+                value={payeeName}
+              />
+            </label>
+            <label className="form-field">
+              <span>QR Test Amount (₹)</span>
+              <input
+                min="1"
+                onChange={(event) => setPreviewAmount(event.target.value)}
+                step="1"
+                type="number"
+                value={previewAmount}
+              />
+            </label>
+            <div className="settings-form-actions">
+              <small>Clear both UPI fields and save to disable direct UPI; cash stays available.</small>
+              <button
+                className="primary-button"
+                disabled={!supabase || saveState === 'saving' || settingsState === 'loading'}
+                type="submit"
+              >
+                <Save size={14} aria-hidden="true" />
+                {saveState === 'saving' ? 'Saving…' : 'Save UPI settings'}
+              </button>
+            </div>
+          </form>
+
+          <div className="settings-qr-preview">
+            <UpiQrCard
+              amount={parsedPreviewAmount}
+              compact
+              heading="Live UPI Scanner Preview"
+              note={`${payeeName.trim() || 'Gym'} Test`}
+              payeeName={payeeName.trim()}
+              subtitle="Scan with GPay to verify your custom name & real UPI ID."
+              upiId={upiId.trim()}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="panel settings-panel" aria-labelledby="razorpay-settings-heading">
+        <div className="settings-panel-heading">
+          <span className="settings-panel-icon"><Webhook size={18} aria-hidden="true" /></span>
+          <div>
+            <p className="panel-kicker">100% Automatic GPay / UPI recording</p>
+            <h2 id="razorpay-settings-heading">Razorpay Gateway Automation</h2>
+          </div>
+          <span className={`settings-status-pill${razorpayEnabled && razorpayKeyId ? ' is-live' : ''}`}>
+            {razorpayEnabled && razorpayKeyId ? 'Auto mode ON' : 'Manual UTR mode'}
+          </span>
+        </div>
+        <p className="settings-copy">
+          Personal UPI IDs cannot notify web apps automatically. Enable Razorpay so every GPay / PhonePe / UPI
+          payment from <strong>/join</strong> and the <strong>Member Portal</strong> is verified by webhook and
+          auto-recorded into the <strong>GPay / UPI</strong> section of Payments.
+        </p>
+        {razorpayError && (
+          <div className="data-notice data-notice-error" role="alert"><strong>{razorpayError}</strong></div>
+        )}
+        {razorpayMessage && (
+          <div className="data-notice settings-success" role="status"><strong>{razorpayMessage}</strong></div>
+        )}
+
+        <form className="settings-razorpay-form" onSubmit={saveRazorpaySettings}>
+          <label className="settings-toggle-field">
+            <input
+              checked={razorpayEnabled}
+              onChange={(event) => {
+                setRazorpayEnabled(event.target.checked)
+                setRazorpayError('')
+                setRazorpayMessage('')
+              }}
+              type="checkbox"
+            />
+            <span>Enable automatic Razorpay GPay / UPI checkout and webhook recording</span>
+          </label>
           <label className="form-field">
-            <span>UPI ID</span>
+            <span>Razorpay Public Key ID</span>
             <input
               autoComplete="off"
-              maxLength={320}
               onChange={(event) => {
-                setUpiId(event.target.value)
-                setSettingsError('')
-                setSaveMessage('')
+                setRazorpayKeyId(event.target.value)
+                setRazorpayError('')
+                setRazorpayMessage('')
               }}
-              placeholder="gym@okaxis"
+              placeholder="rzp_live_xxxxxxxxxxxxxx"
               spellCheck={false}
-              value={upiId}
+              value={razorpayKeyId}
             />
           </label>
-          <label className="form-field">
-            <span>Payee name</span>
-            <input
-              autoComplete="organization"
-              maxLength={100}
-              onChange={(event) => {
-                setPayeeName(event.target.value)
-                setSettingsError('')
-                setSaveMessage('')
-              }}
-              placeholder="GYM Management"
-              value={payeeName}
-            />
-          </label>
+          {webhookUrl && (
+            <div className="settings-webhook-box">
+              <span>Razorpay Webhook URL (subscribe to <code>payment.captured</code>, <code>order.paid</code>, <code>payment.failed</code>)</span>
+              <div className="settings-webhook-row">
+                <code>{webhookUrl}</code>
+                <button className="secondary-button" onClick={copyWebhookUrl} type="button">
+                  <Copy size={13} aria-hidden="true" />
+                  {webhookCopied || 'Copy URL'}
+                </button>
+              </div>
+            </div>
+          )}
+          <div className="settings-verification-note" role="note">
+            <CircleAlert size={16} aria-hidden="true" />
+            <span>
+              Set <code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>, and{' '}
+              <code>RAZORPAY_WEBHOOK_SECRET</code> strictly as Supabase Edge Function secrets (never paste secrets here).
+            </span>
+          </div>
           <div className="settings-form-actions">
-            <small>Clear both fields and save to disable UPI; cash registration remains available.</small>
+            <small>Deploy <code>create-razorpay-order</code> and <code>razorpay-webhook</code> with <code>--no-verify-jwt</code>.</small>
             <button
               className="primary-button"
-              disabled={!supabase || saveState === 'saving' || settingsState === 'loading'}
+              disabled={!supabase || razorpaySaving || settingsState === 'loading'}
               type="submit"
             >
               <Save size={14} aria-hidden="true" />
-              {saveState === 'saving' ? 'Saving…' : 'Save UPI settings'}
+              {razorpaySaving ? 'Saving…' : 'Save Razorpay settings'}
             </button>
           </div>
         </form>
