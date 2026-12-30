@@ -20,6 +20,7 @@ import InstallAppButton from '../components/InstallAppButton'
 import LiveCrowdMeter from '../components/LiveCrowdMeter'
 import MemberProfileSection from '../components/MemberProfileSection'
 import ProgressTracker from '../components/ProgressTracker'
+import PushAlertButton from '../components/PushAlertButton'
 import RestTimer from '../components/RestTimer'
 import StreakLeaderboard from '../components/StreakLeaderboard'
 import UpiQrCard from '../components/UpiQrCard'
@@ -481,6 +482,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           </span>
         </a>
         <div className="mp-topbar-actions">
+          <PushAlertButton memberId={member?.id} supabase={supabase} userId={userId} />
           <InstallAppButton label="Install" />
           <button
             className="secondary-button"

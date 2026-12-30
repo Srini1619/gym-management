@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-management-static-v1'
+const CACHE_NAME = 'gym-management-static-v2'
 const APP_SHELL = ['/', '/manifest.webmanifest', '/icon-192.svg', '/icon-512.svg']
 
 self.addEventListener('install', (event) => {
@@ -45,4 +45,45 @@ self.addEventListener('fetch', (event) => {
       ),
     )
   }
+})
+
+// Free PWA Web Push Notifications (lock-screen alerts)
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'GYM Management',
+    body: 'Time to train! Open your Member Portal.',
+    url: '/member-login',
+  }
+  if (event.data) {
+    try {
+      const parsed = event.data.json()
+      payload = { ...payload, ...parsed }
+    } catch {
+      payload.body = event.data.text()
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-192.svg',
+      badge: '/icon-192.svg',
+      data: { url: payload.url || '/member-login' },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const targetUrl = event.notification.data?.url || '/member-login'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(targetUrl).catch(() => {})
+          return client.focus()
+        }
+      }
+      return self.clients.openWindow(targetUrl)
+    }),
+  )
 })

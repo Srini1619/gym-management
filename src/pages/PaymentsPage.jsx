@@ -14,13 +14,7 @@ import {
 import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate, localDateISO } from '../lib/membership'
 import { PAYMENT_METHODS, paymentAmountError } from '../lib/payments'
-import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import { loadRazorpayCheckoutScript } from '../lib/upi'
-import {
-  buildGymInvoiceParams,
-  isWhatsAppSendSuccessful,
-  whatsappFunctionErrorMessage,
-} from '../lib/whatsapp'
 import '../Modules.css'
 import './PaymentsPage.css'
 
@@ -437,59 +431,44 @@ export default function PaymentsPage({ supabase }) {
         throw new Error('The database did not return the saved payment receipt.')
       }
 
-      let whatsappMessage = ''
-      let whatsappError = false
-      try {
-        const phone = normalizeWhatsAppApiPhone(paymentTarget.phone_number)
-        if (!/^\d{8,15}$/.test(phone)) {
-          throw new Error('The member phone number must include a valid country code.')
-        }
-        const { data: invoice, error: invoiceError } = await supabase.rpc(
-          'get_public_invoice',
-          { p_member_id: savedPayment.member_id },
-        )
-        if (invoiceError) {
-          throw new Error(invoiceError.message)
-        }
-        if (!invoice?.member) {
-          throw new Error('Invoice details could not be loaded for this member.')
-        }
-        const { data: messageResult, error: messageError } = await supabase.functions.invoke(
-          'send-whatsapp',
-          {
-            body: {
-              phone,
-              templateName: 'gym_invoice',
-              languageCode: 'en',
-              params: buildGymInvoiceParams(invoice, window.location.origin),
+      // Free ₹0 notifications: instant Telegram ping to owner + optional Resend email receipt
+      supabase.functions.invoke('notify-owner-telegram', {
+        body: {
+          eventType: 'payment_received',
+          data: {
+            memberName: savedPayment.member_name,
+            rollNumber: savedPayment.roll_number,
+            plan: savedPayment.membership_plan,
+            amount: Number(savedPayment.amount),
+            method: savedPayment.method,
+            receiptNumber: savedPayment.receipt_number,
+          },
+        },
+      }).catch(() => {})
+
+      let whatsappMessage = 'Payment recorded. Free invoice link is ready below.'
+      if (paymentTarget.email) {
+        supabase.functions.invoke('send-email-notification', {
+          body: {
+            to: paymentTarget.email,
+            eventType: 'invoice',
+            data: {
+              memberName: savedPayment.member_name,
+              plan: savedPayment.membership_plan,
+              amount: Number(savedPayment.amount),
+              receiptNumber: savedPayment.receipt_number,
+              invoiceUrl: `${window.location.origin}/invoice/${encodeURIComponent(savedPayment.member_id)}`,
             },
           },
-        )
-        if (messageError) {
-          throw new Error(await whatsappFunctionErrorMessage(messageError))
-        }
-        if (isWhatsAppSendSuccessful(messageResult)) {
-          whatsappMessage = 'Invoice sent to the member on WhatsApp.'
-        } else if (messageResult?.status === 'pending') {
-          whatsappMessage = messageResult.message || 'The invoice WhatsApp message remains pending.'
-        } else {
-          throw new Error(
-            messageResult?.message || 'The WhatsApp function did not confirm the invoice message.',
-          )
-        }
-      } catch (notificationError) {
-        whatsappError = true
-        whatsappMessage = `Payment recorded, but the invoice WhatsApp message could not be sent: ${errorText(
-          notificationError,
-          'Unknown notification error.',
-        )}`
+        }).catch(() => {})
+        whatsappMessage = 'Payment recorded & receipt email queued.'
       }
 
       setPaymentTarget(null)
       setReceipt({
         ...receiptFromPayment(savedPayment),
         whatsappMessage,
-        whatsappError,
+        whatsappError: false,
       })
       refreshAll()
     } catch (error) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, CircleAlert, Copy, CreditCard, RefreshCw, Save, ShieldCheck, Webhook, X } from 'lucide-react'
+import { Bell, Check, CircleAlert, Copy, CreditCard, Mail, RefreshCw, Save, Send, ShieldCheck, Webhook, X } from 'lucide-react'
 import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
@@ -48,6 +48,9 @@ export default function SettingsPage({ supabase, userId }) {
   const [razorpayMessage, setRazorpayMessage] = useState('')
   const [razorpaySaving, setRazorpaySaving] = useState(false)
   const [webhookCopied, setWebhookCopied] = useState('')
+  const [freeTestBusy, setFreeTestBusy] = useState(false)
+  const [freeTestMessage, setFreeTestMessage] = useState('')
+  const [freeTestError, setFreeTestError] = useState('')
   const [requests, setRequests] = useState([])
   const [requestsState, setRequestsState] = useState(supabase ? 'loading' : 'unconfigured')
   const [requestsError, setRequestsError] = useState('')
@@ -261,6 +264,30 @@ export default function SettingsPage({ supabase, userId }) {
       setTimeout(() => setWebhookCopied(''), 2000)
     } catch {
       setWebhookCopied('Select and copy manually.')
+    }
+  }
+
+  async function sendTestTelegramPing() {
+    if (!supabase) return
+    setFreeTestBusy(true)
+    setFreeTestError('')
+    setFreeTestMessage('')
+    try {
+      const { data, error } = await supabase.functions.invoke('notify-owner-telegram', {
+        body: { eventType: 'test_alert', data: {} },
+      })
+      if (error) {
+        throw new Error(error.message || 'Could not reach Telegram alert function.')
+      }
+      if (data?.skipped) {
+        setFreeTestError(data.message || 'Set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in Supabase secrets first.')
+        return
+      }
+      setFreeTestMessage('Test alert delivered to your Telegram! Instant owner pings are LIVE. 🎉')
+    } catch (err) {
+      setFreeTestError(err instanceof Error ? err.message : 'Telegram test alert failed.')
+    } finally {
+      setFreeTestBusy(false)
     }
   }
 
@@ -537,6 +564,60 @@ export default function SettingsPage({ supabase, userId }) {
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="panel settings-panel" aria-labelledby="free-alerts-heading">
+        <div className="settings-panel-heading">
+          <span className="settings-panel-icon"><Bell size={18} aria-hidden="true" /></span>
+          <div>
+            <p className="panel-kicker">₹0 Forever · Zero Meta Approval · Zero Ban Risk</p>
+            <h2 id="free-alerts-heading">Free Notification Suite (Telegram + Email + PWA Push)</h2>
+          </div>
+          <span className="settings-status-pill is-live">Active Stack</span>
+        </div>
+        <p className="settings-copy">
+          Meta WhatsApp API errors and daily cron are cleanly paused. Free <strong>wa.me</strong> share links remain active everywhere.
+          Add these optional secrets once in Supabase Edge Function Secrets to enable instant automated alerts:
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 14 }}>
+          <div className="settings-webhook-box">
+            <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Send size={13} aria-hidden="true" /> Telegram Owner Alerts
+            </strong>
+            <span>Instant pings for new /join requests & Cash/GPay payments.</span>
+            <code>TELEGRAM_BOT_TOKEN</code>
+            <code>TELEGRAM_CHAT_ID</code>
+          </div>
+          <div className="settings-webhook-box">
+            <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Mail size={13} aria-hidden="true" /> Resend Email Receipts
+            </strong>
+            <span>Free 3,000 emails/mo — instant welcome & invoice PDF links.</span>
+            <code>RESEND_API_KEY</code>
+            <code>RESEND_FROM_EMAIL</code>
+          </div>
+          <div className="settings-webhook-box">
+            <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Bell size={13} aria-hidden="true" /> PWA Push Alerts
+            </strong>
+            <span>Members tap &ldquo;Alerts&rdquo; in Member Portal for lock-screen notifications.</span>
+            <code>VITE_VAPID_PUBLIC_KEY</code>
+          </div>
+        </div>
+        {freeTestError && <div className="data-notice data-notice-error" role="alert"><strong>{freeTestError}</strong></div>}
+        {freeTestMessage && <div className="data-notice settings-success" role="status"><strong>{freeTestMessage}</strong></div>}
+        <div className="settings-form-actions">
+          <small>Deploy <code>notify-owner-telegram</code> and <code>send-email-notification</code> with <code>--no-verify-jwt</code>.</small>
+          <button
+            className="primary-button"
+            disabled={!supabase || freeTestBusy}
+            onClick={sendTestTelegramPing}
+            type="button"
+          >
+            <Send size={14} aria-hidden="true" />
+            {freeTestBusy ? 'Sending test…' : 'Send Test Telegram Ping'}
+          </button>
+        </div>
       </section>
 
       <section className="panel settings-panel settings-requests-panel" aria-labelledby="upi-requests-heading">

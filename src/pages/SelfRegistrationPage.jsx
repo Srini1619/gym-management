@@ -3,7 +3,6 @@ import { ArrowLeft, Check, Copy, Dumbbell, ExternalLink, QrCode } from 'lucide-r
 import QRCode from 'qrcode'
 import { formatCurrency } from '../lib/membership'
 import {
-  normalizeWhatsAppApiPhone,
   normalizeWhatsAppPhone,
   validateSelfRegistration,
 } from '../lib/selfRegistration'
@@ -12,7 +11,6 @@ import {
   loadRazorpayCheckoutScript,
   validateUpiTransactionId,
 } from '../lib/upi'
-import { buildGymWelcomeParams, isWhatsAppSendSuccessful } from '../lib/whatsapp'
 import './SelfRegistration.css'
 
 function localDateISO() {
@@ -312,7 +310,19 @@ export default function SelfRegistrationPage({ supabase }) {
               ondismiss: resolve,
             },
             handler(response) {
-              setUpiSubmission({
+              supabase.functions.invoke('notify-owner-telegram', {
+          body: {
+            eventType: 'new_join_upi_claim',
+            data: {
+              fullName: fields.full_name,
+              plan: fields.preferred_plan,
+              amount: Number(data.amount),
+              transactionId: utr,
+            },
+          },
+        }).catch(() => {})
+
+        setUpiSubmission({
                 ...fields,
                 phone_number: phoneNumber,
                 emergency_contact: emergencyContact,
@@ -350,6 +360,18 @@ export default function SelfRegistrationPage({ supabase }) {
           throw new Error('The database did not return a UPI verification reference.')
         }
 
+        supabase.functions.invoke('notify-owner-telegram', {
+          body: {
+            eventType: 'new_join_upi_claim',
+            data: {
+              fullName: fields.full_name,
+              plan: fields.preferred_plan,
+              amount: Number(data.amount),
+              transactionId: utr,
+            },
+          },
+        }).catch(() => {})
+
         setUpiSubmission({
           ...fields,
           phone_number: phoneNumber,
@@ -380,36 +402,29 @@ export default function SelfRegistrationPage({ supabase }) {
         throw new Error(error.message)
       }
 
-      try {
-        const { data, error: whatsappError } = await supabase.functions.invoke('send-whatsapp', {
-          body: {
-            phone: normalizeWhatsAppApiPhone(phoneNumber),
-            templateName: 'gym_welcome',
-            languageCode: 'en',
-            params: buildGymWelcomeParams(fields.full_name, fields.preferred_plan),
+      // Free ₹0 notifications: instant Telegram ping to owner + optional Resend welcome email
+      supabase.functions.invoke('notify-owner-telegram', {
+        body: {
+          eventType: 'new_join_cash',
+          data: {
+            fullName: fields.full_name,
+            plan: fields.preferred_plan,
+            phone: phoneNumber,
           },
-        })
-        if (whatsappError) {
-          throw whatsappError
-        }
-        if (
-          data?.error ||
-          data?.success === false ||
-          data?.status === 'failed' ||
-          data?.status === 'error' ||
-          data?.status === 'pending'
-        ) {
-          throw new Error(
-            typeof data.message === 'string'
-              ? data.message
-              : 'The WhatsApp function did not confirm that the message was sent.',
-          )
-        }
-        if (!isWhatsAppSendSuccessful(data)) {
-          throw new Error('The WhatsApp function returned an unconfirmed response.')
-        }
-      } catch (whatsappError) {
-        console.error('WhatsApp confirmation failed after the registration request was saved:', whatsappError)
+        },
+      }).catch(() => {})
+
+      if (fields.email) {
+        supabase.functions.invoke('send-email-notification', {
+          body: {
+            to: fields.email,
+            eventType: 'welcome',
+            data: {
+              fullName: fields.full_name,
+              plan: fields.preferred_plan,
+            },
+          },
+        }).catch(() => {})
       }
 
       setSubmission({

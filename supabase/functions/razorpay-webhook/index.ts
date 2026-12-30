@@ -191,6 +191,29 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: error.message }, 500)
     }
 
+    // Best-effort ₹0 Telegram owner alert right after verified payment capture
+    const tgToken = Deno.env.get('TELEGRAM_BOT_TOKEN')?.trim() ?? ''
+    const tgChatId = Deno.env.get('TELEGRAM_CHAT_ID')?.trim() ?? ''
+    let telegram: Record<string, unknown> = { skipped: 'not_configured' }
+    if (tgToken && tgChatId && data?.status === 'paid' && data?.member_id) {
+      try {
+        const eventTitle = data.order_type === 'renewal' ? '🔄 Membership Renewed (UPI)' : '💰 Payment Received (GPay / UPI)'
+        const rupees = Math.round(amountPaise / 100).toLocaleString('en-IN')
+        const tgResp = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: tgChatId,
+            parse_mode: 'HTML',
+            text: `${eventTitle}\nRoll: <b>#${data.roll_number ?? '—'}</b>\nAmount: <b>₹${rupees}</b>\nReceipt: <code>${data.receipt_number ?? '—'}</code>`,
+          }),
+        })
+        telegram = { sent: tgResp.ok }
+      } catch {
+        telegram = { sent: false }
+      }
+    }
+
     // Best-effort automatic WhatsApp invoice right after verified payment capture
     let whatsapp: Record<string, unknown> = { skipped: 'already_paid' }
     if (data?.status === 'paid' && data?.member_id) {
@@ -208,7 +231,7 @@ Deno.serve(async (request) => {
       }
     }
 
-    return jsonResponse({ ok: true, result: data, whatsapp })
+    return jsonResponse({ ok: true, result: data, telegram, whatsapp })
   }
 
   if (eventName === 'payment.failed' && orderId) {
