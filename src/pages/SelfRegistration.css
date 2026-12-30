@@ -156,6 +156,7 @@
 .join-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 17px 14px;
   padding-top: 21px;
 }
@@ -163,6 +164,7 @@
 .join-field {
   display: grid;
   min-width: 0;
+  align-content: start;
   gap: 7px;
   color: var(--color-cream);
   font-size: 10px;
