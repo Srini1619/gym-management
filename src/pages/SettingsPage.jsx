@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, CircleAlert, CreditCard, Save, ShieldCheck, X } from 'lucide-react'
+import { Check, CircleAlert, CreditCard, RefreshCw, Save, ShieldCheck, X } from 'lucide-react'
 import { formatCurrency, formatDate } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import { validateUpiSettings } from '../lib/upi'
@@ -199,7 +199,7 @@ export default function SettingsPage({ supabase, userId }) {
       if (error) {
         throw new Error(error.message)
       }
-      if (!data?.status || (approve && !data.member?.id)) {
+      if (!data?.status || (approve && (!data.member?.id || !data.payment?.receipt_number))) {
         throw new Error('The database did not return the UPI review result.')
       }
       await loadRequests()
@@ -344,7 +344,22 @@ export default function SettingsPage({ supabase, userId }) {
             <p className="panel-kicker">Manual payment verification</p>
             <h2 id="upi-requests-heading">Pending UPI enrollments</h2>
           </div>
-          <span className="settings-pending-count">{requests.length} pending</span>
+          <div className="settings-requests-meta">
+            <span className="settings-pending-count">{requests.length} pending</span>
+            <button
+              className="secondary-button settings-refresh-button"
+              disabled={!supabase || requestsState === 'loading' || Boolean(reviewingId)}
+              onClick={() => {
+                setRequestsState('loading')
+                setRequestsError('')
+                loadRequests()
+              }}
+              type="button"
+            >
+              <RefreshCw size={13} aria-hidden="true" />
+              Refresh
+            </button>
+          </div>
         </div>
         <div className="settings-verification-note" role="note">
           <CircleAlert size={16} aria-hidden="true" />

@@ -98,14 +98,30 @@
   gap: 13px;
 }
 
-.settings-pending-count {
+.settings-requests-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+}
+
+.settings-pending-count {
   padding: 5px 8px;
   border: 1px solid rgb(230 57 70 / 35%);
   color: var(--color-primary-hover);
   background: rgb(230 57 70 / 8%);
   font-size: 8px;
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.settings-refresh-button {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  font-size: 8px;
   white-space: nowrap;
 }
 
@@ -254,6 +270,14 @@
 @media (max-width: 560px) {
   .settings-panel {
     padding: 14px;
+  }
+
+  .settings-panel-heading {
+    flex-wrap: wrap;
+  }
+
+  .settings-requests-meta {
+    margin-left: 0;
   }
 
   .settings-upi-form {

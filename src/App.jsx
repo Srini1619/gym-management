@@ -254,6 +254,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
               'reports',
               'whatsapp',
               'portal',
+              'settings',
             ].includes(id)
             const active = activePage === id
             return (

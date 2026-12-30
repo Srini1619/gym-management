@@ -293,7 +293,7 @@ export default function SelfRegistrationPage({ supabase }) {
         preferred_start_date: fields.preferred_start_date,
         emergency_contact: emergencyContact,
         message: fields.message || null,
-        whatsapp_consent: true,
+        whatsapp_consent: fields.whatsapp_consent,
         payment_method: 'cash',
       })
       if (error) {
@@ -599,6 +599,11 @@ export default function SelfRegistrationPage({ supabase }) {
                       : upiSettingsState === 'unavailable'
                         ? `UPI settings could not be loaded. ${upiSettingsError} Choose Cash at Gym or contact the team.`
                         : 'GPay / UPI is not configured yet. Choose Cash at Gym or contact the team.'}
+                  </p>
+                )}
+                {hasUpiSettings && !preferredPlan && (
+                  <p className="join-upi-unavailable" role="status">
+                    Choose a membership plan above to unlock GPay / UPI payment and QR.
                   </p>
                 )}
                 {hasUpiSettings && preferredPlan && !canUseUpi && (
