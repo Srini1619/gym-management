@@ -48,6 +48,15 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
       ctaLabel = 'Renew Membership Now'
       ctaUrl = renewUrl
     }
+  } else if (eventType === 'owner_join_alert') {
+    heading = 'New Join Request'
+    bodyLine = `<strong>${name}</strong> submitted a registration request for <strong>${plan}</strong>${amount ? ` (${amount})` : ''}. Review it in Admin Dashboard.`
+  } else if (eventType === 'owner_payment_alert') {
+    heading = `Payment Received · ${amount}`
+    bodyLine = `<strong>${name}</strong> paid <strong>${amount}</strong> for <strong>${plan}</strong>${receipt ? ` (Receipt: ${receipt})` : ''}.`
+  } else if (eventType === 'test_email') {
+    heading = 'Email Alerts Connected!'
+    bodyLine = 'Your GYM Management Resend Email automation is live and delivering in seconds. You will receive instant payment & join alerts here!'
   }
 
   return `
@@ -57,7 +66,7 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
       <h1 style="margin:0 0 14px;font-size:24px;color:#eaf1fb;">${heading}</h1>
       <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#cbd5e1;">${bodyLine}</p>
       ${ctaUrl ? `<a href="${ctaUrl}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#2563eb;color:#eaf1fb;text-decoration:none;font-size:13px;font-weight:700;">${ctaLabel}</a>` : ''}
-      <p style="margin:24px 0 0;font-size:11px;color:#64748b;">Train with intent · Automated notification</p>
+      <p style="margin:24px 0 0;font-size:11px;color:#64748b;">Train with intent · Automated email notification</p>
     </div>
   </div>`
 }
@@ -73,6 +82,7 @@ Deno.serve(async (request) => {
   try {
     const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
     const fromEmail = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'GYM Management <onboarding@resend.dev>'
+    const adminAlertEmail = Deno.env.get('ADMIN_ALERT_EMAIL')?.trim().toLowerCase() ?? ''
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
@@ -86,12 +96,10 @@ Deno.serve(async (request) => {
       throw new HttpError(400, 'Body must be a JSON object.')
     }
 
-    const to = String(payload.to || '').trim().toLowerCase()
     const eventType = String(payload.eventType || 'custom').trim()
     const eventData = isRecord(payload.data) ? payload.data : {}
-    if (!EMAIL_PATTERN.test(to)) {
-      throw new HttpError(400, 'Provide a valid recipient email address.')
-    }
+    const isOwnerEvent = eventType === 'owner_join_alert' || eventType === 'owner_payment_alert'
+    const rawTo = String(payload.to || (isOwnerEvent ? adminAlertEmail : '')).trim().toLowerCase()
 
     const serviceClient = supabaseUrl && serviceRoleKey
       ? createClient(supabaseUrl, serviceRoleKey, {
@@ -99,12 +107,22 @@ Deno.serve(async (request) => {
         })
       : null
 
+    if (!EMAIL_PATTERN.test(rawTo)) {
+      return jsonResponse({
+        ok: false,
+        skipped: true,
+        message: isOwnerEvent
+          ? 'Set ADMIN_ALERT_EMAIL secret to receive owner email alerts.'
+          : 'Provide a valid recipient email address.',
+      })
+    }
+
     if (!resendKey) {
       if (serviceClient) {
         await serviceClient.from('free_notification_logs').insert({
           channel: 'email',
           event_type: eventType,
-          recipient: to,
+          recipient: rawTo,
           status: 'skipped',
           detail: 'RESEND_API_KEY not configured yet.',
         })
@@ -124,7 +142,13 @@ Deno.serve(async (request) => {
           ? 'Welcome to GYM Management!'
           : eventType === 'expiry_reminder'
             ? 'Your Gym Membership Is Ending Soon'
-            : 'GYM Management Notification')
+            : eventType === 'owner_join_alert'
+              ? 'New Gym Registration Request'
+              : eventType === 'owner_payment_alert'
+                ? 'New Gym Payment Received'
+                : eventType === 'test_email'
+                  ? 'GYM Management — Email Alerts Connected!'
+                  : 'GYM Management Notification')
 
     const resendResp = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -134,7 +158,7 @@ Deno.serve(async (request) => {
       },
       body: JSON.stringify({
         from: fromEmail,
-        to: [to],
+        to: [rawTo],
         subject,
         html: buildEmailHtml(eventType, eventData),
       }),
@@ -146,7 +170,7 @@ Deno.serve(async (request) => {
       await serviceClient.from('free_notification_logs').insert({
         channel: 'email',
         event_type: eventType,
-        recipient: to,
+        recipient: rawTo,
         status: sent ? 'sent' : 'failed',
         detail: sent ? `id:${resendBody.id}` : String(resendBody?.message || `HTTP ${resendResp.status}`).slice(0, 400),
       })

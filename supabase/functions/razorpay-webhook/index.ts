@@ -191,26 +191,30 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: error.message }, 500)
     }
 
-    // Best-effort ₹0 Telegram owner alert right after verified payment capture
-    const tgToken = Deno.env.get('TELEGRAM_BOT_TOKEN')?.trim() ?? ''
-    const tgChatId = Deno.env.get('TELEGRAM_CHAT_ID')?.trim() ?? ''
-    let telegram: Record<string, unknown> = { skipped: 'not_configured' }
-    if (tgToken && tgChatId && data?.status === 'paid' && data?.member_id) {
+    // Best-effort ₹0 Resend email owner alert right after verified payment capture
+    const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
+    const adminEmail = Deno.env.get('ADMIN_ALERT_EMAIL')?.trim() ?? ''
+    const fromEmail = Deno.env.get('RESEND_FROM_EMAIL')?.trim() || 'GYM Management <onboarding@resend.dev>'
+    let emailAlert: Record<string, unknown> = { skipped: 'not_configured' }
+    if (resendKey && adminEmail && data?.status === 'paid' && data?.member_id) {
       try {
-        const eventTitle = data.order_type === 'renewal' ? '🔄 Membership Renewed (UPI)' : '💰 Payment Received (GPay / UPI)'
         const rupees = Math.round(amountPaise / 100).toLocaleString('en-IN')
-        const tgResp = await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        const mailResp = await fetch('https://api.resend.com/emails', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({
-            chat_id: tgChatId,
-            parse_mode: 'HTML',
-            text: `${eventTitle}\nRoll: <b>#${data.roll_number ?? '—'}</b>\nAmount: <b>₹${rupees}</b>\nReceipt: <code>${data.receipt_number ?? '—'}</code>`,
+            from: fromEmail,
+            to: [adminEmail],
+            subject: `Payment Received · ₹${rupees} (Roll #${data.roll_number ?? '—'})`,
+            html: `<p><strong>GPay / UPI payment captured via Razorpay.</strong><br/>Roll: #${data.roll_number ?? '—'}<br/>Amount: ₹${rupees}<br/>Receipt: ${data.receipt_number ?? '—'}</p>`,
           }),
         })
-        telegram = { sent: tgResp.ok }
+        emailAlert = { sent: mailResp.ok }
       } catch {
-        telegram = { sent: false }
+        emailAlert = { sent: false }
       }
     }
 
@@ -231,7 +235,7 @@ Deno.serve(async (request) => {
       }
     }
 
-    return jsonResponse({ ok: true, result: data, telegram, whatsapp })
+    return jsonResponse({ ok: true, result: data, emailAlert, whatsapp })
   }
 
   if (eventName === 'payment.failed' && orderId) {

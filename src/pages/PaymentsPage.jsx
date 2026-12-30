@@ -431,16 +431,14 @@ export default function PaymentsPage({ supabase }) {
         throw new Error('The database did not return the saved payment receipt.')
       }
 
-      // Free ₹0 notifications: instant Telegram ping to owner + optional Resend email receipt
-      supabase.functions.invoke('notify-owner-telegram', {
+      // Free ₹0 notifications: owner payment email alert + optional member invoice email
+      supabase.functions.invoke('send-email-notification', {
         body: {
-          eventType: 'payment_received',
+          eventType: 'owner_payment_alert',
           data: {
             memberName: savedPayment.member_name,
-            rollNumber: savedPayment.roll_number,
             plan: savedPayment.membership_plan,
             amount: Number(savedPayment.amount),
-            method: savedPayment.method,
             receiptNumber: savedPayment.receipt_number,
           },
         },

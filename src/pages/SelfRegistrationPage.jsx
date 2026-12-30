@@ -310,14 +310,13 @@ export default function SelfRegistrationPage({ supabase }) {
               ondismiss: resolve,
             },
             handler(response) {
-              supabase.functions.invoke('notify-owner-telegram', {
+              supabase.functions.invoke('send-email-notification', {
           body: {
-            eventType: 'new_join_upi_claim',
+            eventType: 'owner_join_alert',
             data: {
               fullName: fields.full_name,
               plan: fields.preferred_plan,
               amount: Number(data.amount),
-              transactionId: utr,
             },
           },
         }).catch(() => {})
@@ -360,14 +359,13 @@ export default function SelfRegistrationPage({ supabase }) {
           throw new Error('The database did not return a UPI verification reference.')
         }
 
-        supabase.functions.invoke('notify-owner-telegram', {
+        supabase.functions.invoke('send-email-notification', {
           body: {
-            eventType: 'new_join_upi_claim',
+            eventType: 'owner_join_alert',
             data: {
               fullName: fields.full_name,
               plan: fields.preferred_plan,
               amount: Number(data.amount),
-              transactionId: utr,
             },
           },
         }).catch(() => {})
@@ -402,14 +400,13 @@ export default function SelfRegistrationPage({ supabase }) {
         throw new Error(error.message)
       }
 
-      // Free ₹0 notifications: instant Telegram ping to owner + optional Resend welcome email
-      supabase.functions.invoke('notify-owner-telegram', {
+      // Free ₹0 notifications: instant owner alert email + welcome email to member
+      supabase.functions.invoke('send-email-notification', {
         body: {
-          eventType: 'new_join_cash',
+          eventType: 'owner_join_alert',
           data: {
             fullName: fields.full_name,
             plan: fields.preferred_plan,
-            phone: phoneNumber,
           },
         },
       }).catch(() => {})

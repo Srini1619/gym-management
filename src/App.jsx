@@ -39,6 +39,7 @@ import RegistrationQrPage from './pages/RegistrationQrPage'
 import SettingsPage from './pages/SettingsPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
+import AdminNotificationBell from './components/AdminNotificationBell'
 import PortalTransition from './components/PortalTransition'
 import { supabase, supabaseSetupMessage } from './lib/supabase'
 import './App.css'
@@ -321,6 +322,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
               </label>
             )}
             <span className="topbar-divider" />
+            <AdminNotificationBell supabase={supabaseClient} onNavigate={navigate} />
             {session && (
               <button className="sign-out-button" type="button" onClick={onSignOut} aria-label="Sign out">
                 <LogOut size={16} aria-hidden="true" />
