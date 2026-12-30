@@ -36,6 +36,19 @@ export function whatsappTemplateLabel(templateKey) {
     ?? templateKey
 }
 
+export function isWhatsAppSendSuccessful(data) {
+  return Boolean(
+    data &&
+    typeof data === 'object' &&
+    (
+      data.status === 'sent' ||
+      data.success === true ||
+      data.messaging_product === 'whatsapp' ||
+      (Array.isArray(data.messages) && typeof data.messages[0]?.id === 'string' && data.messages[0].id)
+    ),
+  )
+}
+
 export async function whatsappFunctionErrorMessage(error) {
   const fallback = error instanceof Error && error.message
     ? error.message

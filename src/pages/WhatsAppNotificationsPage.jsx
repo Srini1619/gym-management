@@ -3,6 +3,7 @@ import { MessageSquareText, Send, ShieldCheck } from 'lucide-react'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import {
   WHATSAPP_TEMPLATES,
+  isWhatsAppSendSuccessful,
   whatsappFunctionErrorMessage,
   whatsappTemplateLabel,
 } from '../lib/whatsapp'
@@ -235,7 +236,7 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
       if (error) {
         throw new Error(await whatsappFunctionErrorMessage(error))
       }
-      if (data?.status === 'sent' || data?.success === true) {
+      if (isWhatsAppSendSuccessful(data)) {
         setSendMessage(`WhatsApp accepted the message for ${selectedMember.full_name}.`)
       } else if (data?.status === 'pending') {
         setSendMessage(data.message || 'No message was sent. The notification remains pending.')
