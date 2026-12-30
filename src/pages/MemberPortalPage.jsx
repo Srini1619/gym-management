@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Clock3,
   KeyRound,
+  Lock,
   LogIn,
   LogOut,
   Receipt,
@@ -50,7 +51,7 @@ import './MemberLogin.css'
 import './MemberPortalLayout.css'
 
 const MEMBER_COLUMNS =
-  'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status,photo_path'
+  'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status,photo_path,expiry_override_allowed'
 const HISTORY_LIMIT = 120
 
 function errorText(error, fallback) {
@@ -351,6 +352,8 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   }
 
   const status = member ? getMembershipStatus(member, today) : null
+  const isOverrideUnlocked = Boolean(member?.expiry_override_allowed)
+  const isPortalLocked = Boolean(member && status === 'expired' && !isOverrideUnlocked)
   const remainingDays = member ? daysUntil(member.membership_end_date, today) : 0
   const todayRecord = attendance.find((record) => record.attendance_date === today) || null
   const todayPunchStatus = todayRecord ? getAttendancePunchStatus(todayRecord) : null
@@ -396,7 +399,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   }
 
   function renderPunchCard() {
-    const canPunch = status === 'active' || status === 'expiring-soon'
+    const canPunch = status === 'active' || status === 'expiring-soon' || isOverrideUnlocked
     const isPunchedIn = todayPunchStatus === 'punched-in'
     const isDone = todayPunchStatus === 'punched-out'
 
@@ -535,8 +538,101 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
         )}
         {loadState === 'loading' && <p className="table-message">Loading your member portal…</p>}
 
-        {member && (
+        {member && isPortalLocked && (
+          <section
+            className="panel"
+            role="alert"
+            aria-labelledby="portal-locked-heading"
+            style={{
+              maxWidth: 560,
+              margin: '16px auto',
+              padding: 28,
+              borderColor: 'rgb(248 113 113 / 42%)',
+              background: 'linear-gradient(155deg, rgb(239 68 68 / 10%), transparent 55%), var(--color-panel)',
+              display: 'grid',
+              gap: 16,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  display: 'grid',
+                  placeItems: 'center',
+                  background: 'rgb(239 68 68 / 16%)',
+                  border: '1px solid rgb(248 113 113 / 40%)',
+                  color: '#fca5a5',
+                  flexShrink: 0,
+                }}
+              >
+                <Lock size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <p className="panel-kicker" style={{ margin: 0, color: '#fca5a5' }}>
+                  Portal &amp; Attendance Locked
+                </p>
+                <h2 id="portal-locked-heading" style={{ margin: '2px 0 0', fontSize: 22 }}>
+                  Membership Expired
+                </h2>
+              </div>
+            </div>
+            <p style={{ margin: 0, color: 'var(--color-secondary)', lineHeight: 1.6, fontSize: 13 }}>
+              Hi <strong style={{ color: 'var(--color-cream)' }}>{member.full_name}</strong> (#{member.roll_number}),
+              your <strong style={{ color: 'var(--color-cream)' }}>{member.membership_plan}</strong> membership expired on{' '}
+              <strong style={{ color: '#fca5a5' }}>{formatDate(member.membership_end_date)}</strong>.
+              Portal access and attendance check-in are locked until renewal.
+            </p>
+            <dl className="member-portal-membership-dates" style={{ margin: 0 }}>
+              <div><dt>Plan</dt><dd>{member.membership_plan}</dd></div>
+              <div><dt>Expired On</dt><dd>{formatDate(member.membership_end_date)}</dd></div>
+              <div><dt>Plan Fee</dt><dd>{formatCurrency(member.membership_fees)}</dd></div>
+              <div>
+                <dt>Pending Due</dt>
+                <dd style={{ color: balanceDue > 0 ? '#fca5a5' : 'var(--color-cream)' }}>
+                  {formatCurrency(balanceDue)}
+                </dd>
+              </div>
+            </dl>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <a
+                className="primary-button"
+                href={`/renew/${encodeURIComponent(member.id)}`}
+                style={{ minHeight: 42, padding: '0 20px' }}
+              >
+                <Zap size={15} aria-hidden="true" />
+                Renew Membership Now
+              </a>
+              <button className="secondary-button" onClick={reloadPortal} type="button">
+                <RefreshCw size={14} aria-hidden="true" />
+                Refresh Status
+              </button>
+              <button className="secondary-button" onClick={onSignOut} type="button">
+                <LogOut size={14} aria-hidden="true" />
+                Sign out
+              </button>
+            </div>
+            <small style={{ color: 'var(--color-muted)', fontSize: 11 }}>
+              Paid cash at reception? Ask the gym admin to renew your plan or temporarily unlock your access.
+            </small>
+          </section>
+        )}
+
+        {member && !isPortalLocked && (
           <>
+            {status === 'expired' && isOverrideUnlocked && (
+              <div
+                className="data-notice"
+                role="status"
+                style={{ borderColor: 'rgb(251 191 36 / 45%)' }}
+              >
+                <strong>Temporary Admin Access Enabled</strong>
+                <span>
+                  Your membership expired on {formatDate(member.membership_end_date)}, but admin has unlocked your portal and attendance. Please renew soon.
+                </span>
+              </div>
+            )}
             <nav className="mp-nav-desktop" aria-label="Member portal sections">
               {portalTabs.map(({ id, label, icon: Icon }) => (
                 <button
@@ -941,7 +1037,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
         )}
       </main>
 
-      {member && (
+      {member && !isPortalLocked && (
         <nav className="mp-nav-mobile" aria-label="Mobile member navigation">
           {portalTabs.map(({ id, short, icon: Icon }) => (
             <button

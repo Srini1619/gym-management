@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, Edit3, Link2, Mail, MessageCircle, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
+import { Copy, Edit3, Link2, Lock, LockOpen, Mail, MessageCircle, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
 import {
   addDays,
   addMonths,
@@ -517,6 +517,7 @@ export default function MembersPage({
   const [portalMessage, setPortalMessage] = useState('')
   const [invitingMemberId, setInvitingMemberId] = useState(null)
   const [linkBusyId, setLinkBusyId] = useState(null)
+  const [overrideBusyId, setOverrideBusyId] = useState(null)
   const [activationModal, setActivationModal] = useState(null)
   const [linkCopied, setLinkCopied] = useState(false)
   const [registrationNotice, setRegistrationNotice] = useState('')
@@ -728,6 +729,37 @@ export default function MembersPage({
     }
   }
 
+  async function toggleExpiryOverride(member) {
+    if (!supabase) return
+    const nextAllowed = !member.expiry_override_allowed
+    setPortalError('')
+    setPortalMessage('')
+    setOverrideBusyId(member.id)
+    try {
+      const { error } = await supabase.rpc('set_member_expiry_override', {
+        p_member_id: member.id,
+        p_allowed: nextAllowed,
+      })
+      if (error) throw new Error(error.message)
+      setMembers((current) =>
+        current.map((item) =>
+          item.id === member.id
+            ? { ...item, expiry_override_allowed: nextAllowed }
+            : item,
+        ),
+      )
+      setPortalMessage(
+        nextAllowed
+          ? `Temporary portal & attendance access unlocked for ${member.full_name} (#${member.roll_number}).`
+          : `Portal & attendance re-locked for ${member.full_name} (#${member.roll_number}).`,
+      )
+    } catch (error) {
+      setPortalError(error instanceof Error ? error.message : 'Could not update expired access override.')
+    } finally {
+      setOverrideBusyId(null)
+    }
+  }
+
   async function copyActivationLink() {
     if (!activationModal?.actionLink) return
     try {
@@ -866,9 +898,24 @@ export default function MembersPage({
                       <small>Since {formatDate(member.membership_start_date)}</small>
                     </td>
                     <td>{formatDate(member.membership_end_date)}</td>
-                    <td><span className={`membership-status status-${status}`}>
-                      <span className="status-dot" />{statusLabel(status)}
-                    </span></td>
+                    <td>
+                      <span className={`membership-status status-${status}`}>
+                        <span className="status-dot" />{statusLabel(status)}
+                      </span>
+                      {status === 'expired' && (
+                        <small
+                          style={{
+                            display: 'block',
+                            marginTop: 4,
+                            fontSize: 10,
+                            fontWeight: 600,
+                            color: member.expiry_override_allowed ? '#fcd34d' : '#fca5a5',
+                          }}
+                        >
+                          {member.expiry_override_allowed ? 'Override ON' : 'Locked'}
+                        </small>
+                      )}
+                    </td>
                     <td>
                       <span className="table-fee">{formatCurrency(member.membership_fees)}</span>
                       <small className={`payment-state payment-${member.payment_status}`}>
@@ -877,6 +924,30 @@ export default function MembersPage({
                     </td>
                     <td>
                       <div className="row-actions">
+                        {status === 'expired' && (
+                          <button
+                            className="icon-button"
+                            type="button"
+                            aria-label={
+                              member.expiry_override_allowed
+                                ? `Re-lock portal and attendance for ${member.full_name}`
+                                : `Allow portal and attendance for expired member ${member.full_name}`
+                            }
+                            disabled={overrideBusyId === member.id}
+                            title={
+                              member.expiry_override_allowed
+                                ? 'Re-lock portal & attendance'
+                                : 'Allow expired member into portal & attendance'
+                            }
+                            onClick={() => toggleExpiryOverride(member)}
+                          >
+                            {member.expiry_override_allowed ? (
+                              <Lock size={15} aria-hidden="true" />
+                            ) : (
+                              <LockOpen size={15} aria-hidden="true" />
+                            )}
+                          </button>
+                        )}
                         {portalMemberIds.has(member.id) ? (
                           <span className="portal-linked-label" title="This member has a linked portal account">
                             Portal linked

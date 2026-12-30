@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock3, Copy, RefreshCw, Search } from 'lucide-react'
+import { Clock3, Copy, Lock, LockOpen, RefreshCw, Search } from 'lucide-react'
 import {
   formatDate,
   getMembershipStatus,
@@ -49,6 +49,39 @@ export default function ExpiryManagementPage({ supabase, onRenew }) {
   const [loadState, setLoadState] = useState(supabase ? 'loading' : 'unconfigured')
   const [loadError, setLoadError] = useState('')
   const [copiedId, setCopiedId] = useState('')
+  const [overrideBusyId, setOverrideBusyId] = useState('')
+  const [overrideNotice, setOverrideNotice] = useState('')
+
+  async function toggleExpiryOverride(member) {
+    if (!supabase) return
+    const nextAllowed = !member.expiry_override_allowed
+    setOverrideBusyId(member.id)
+    setOverrideNotice('')
+    setLoadError('')
+    try {
+      const { error } = await supabase.rpc('set_member_expiry_override', {
+        p_member_id: member.id,
+        p_allowed: nextAllowed,
+      })
+      if (error) throw new Error(error.message)
+      setMembers((current) =>
+        current.map((item) =>
+          item.id === member.id
+            ? { ...item, expiry_override_allowed: nextAllowed }
+            : item,
+        ),
+      )
+      setOverrideNotice(
+        nextAllowed
+          ? `Temporary portal & attendance access unlocked for ${member.full_name} (#${member.roll_number}).`
+          : `Portal & attendance re-locked for ${member.full_name} (#${member.roll_number}).`,
+      )
+    } catch (error) {
+      setLoadError(errorText(error, 'Could not update expired access override.'))
+    } finally {
+      setOverrideBusyId('')
+    }
+  }
 
   async function copyRenewLink(member) {
     const url = `${window.location.origin}/renew/${encodeURIComponent(member.id)}`
@@ -143,6 +176,11 @@ export default function ExpiryManagementPage({ supabase, onRenew }) {
           <span>{loadError}</span>
         </div>
       )}
+      {overrideNotice && (
+        <div className="data-notice" role="status">
+          <strong>{overrideNotice}</strong>
+        </div>
+      )}
 
       <section className="expiry-summary" aria-label="Membership status filters">
         {FILTERS.map(({ id, label, countKey, tone }) => (
@@ -216,6 +254,19 @@ export default function ExpiryManagementPage({ supabase, onRenew }) {
                       <span className="status-dot" />
                       {statusLabel(member.status)}
                     </span>
+                    {member.status === 'expired' && (
+                      <small
+                        style={{
+                          display: 'block',
+                          marginTop: 4,
+                          fontSize: 10,
+                          fontWeight: 600,
+                          color: member.expiry_override_allowed ? '#fcd34d' : '#fca5a5',
+                        }}
+                      >
+                        {member.expiry_override_allowed ? 'Override ON' : 'Portal Locked'}
+                      </small>
+                    )}
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -228,6 +279,30 @@ export default function ExpiryManagementPage({ supabase, onRenew }) {
                         <RefreshCw size={13} aria-hidden="true" />
                         Renew
                       </button>
+                      {member.status === 'expired' && (
+                        <button
+                          className="secondary-button expiry-renew-button"
+                          disabled={loadState !== 'ready' || overrideBusyId === member.id}
+                          onClick={() => toggleExpiryOverride(member)}
+                          title={
+                            member.expiry_override_allowed
+                              ? 'Re-lock portal and attendance for this expired member'
+                              : 'Temporarily allow portal and attendance even though expired'
+                          }
+                          type="button"
+                        >
+                          {member.expiry_override_allowed ? (
+                            <Lock size={13} aria-hidden="true" />
+                          ) : (
+                            <LockOpen size={13} aria-hidden="true" />
+                          )}
+                          {overrideBusyId === member.id
+                            ? 'Saving…'
+                            : member.expiry_override_allowed
+                              ? 'Lock'
+                              : 'Allow'}
+                        </button>
+                      )}
                       <button
                         className="secondary-button expiry-renew-button"
                         disabled={loadState !== 'ready'}
