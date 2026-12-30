@@ -2,7 +2,7 @@
   min-height: 100vh;
   color: var(--color-cream);
   background:
-    radial-gradient(ellipse at 12% 28%, rgb(216 183 100 / 6%), transparent 31%),
+    radial-gradient(ellipse at 12% 28%, rgb(230 57 70 / 8%), transparent 31%),
     var(--color-canvas);
 }
 
@@ -13,7 +13,7 @@
   justify-content: space-between;
   gap: 18px;
   padding: 0 clamp(19px, 5vw, 70px);
-  border-bottom: 1px solid #292a22;
+  border-bottom: 1px solid var(--color-rule);
 }
 
 .join-brand,
@@ -28,7 +28,7 @@
 }
 
 .join-brand > span:last-child > span {
-  color: var(--color-gold);
+  color: var(--color-primary);
 }
 
 .join-brand-mark {
@@ -36,17 +36,17 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  color: #15140f;
-  background: var(--color-gold);
+  color: var(--color-cream);
+  background: var(--color-primary);
 }
 
 .join-back-link {
-  color: #aaa99d;
+  color: var(--color-secondary);
   font-size: 9px;
 }
 
 .join-back-link:hover {
-  color: var(--color-gold);
+  color: var(--color-primary-hover);
 }
 
 .join-shell {
@@ -70,12 +70,12 @@
   width: 40px;
   height: 2px;
   margin-bottom: 17px;
-  background: var(--color-gold);
+  background: var(--color-primary);
 }
 
 .join-kicker {
   margin: 0 0 12px;
-  color: var(--color-gold);
+  color: var(--color-primary-hover);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -85,7 +85,7 @@
 .join-intro h1 {
   max-width: 520px;
   margin: 0;
-  color: #f0eddf;
+  color: var(--color-cream);
   font-family: 'Barlow Condensed', sans-serif;
   font-size: clamp(52px, 6vw, 78px);
   font-weight: 600;
@@ -96,7 +96,7 @@
 .join-intro > p:last-of-type {
   max-width: 350px;
   margin: 21px 0 0;
-  color: #9a9a8e;
+  color: var(--color-secondary);
   font-size: 12px;
   line-height: 1.8;
 }
@@ -107,21 +107,21 @@
   height: 144px;
   place-items: center;
   margin-top: 56px;
-  border: 1px solid #343127;
-  color: #887442;
+  border: 1px solid var(--color-rule);
+  color: var(--color-primary-hover);
   background:
-    linear-gradient(135deg, rgb(216 183 100 / 8%), transparent 65%),
-    repeating-linear-gradient(0deg, transparent, transparent 23px, rgb(216 183 100 / 7%) 24px),
-    repeating-linear-gradient(90deg, transparent, transparent 23px, rgb(216 183 100 / 7%) 24px),
-    #12130f;
+    linear-gradient(135deg, rgb(230 57 70 / 8%), transparent 65%),
+    repeating-linear-gradient(0deg, transparent, transparent 23px, rgb(241 245 249 / 5%) 24px),
+    repeating-linear-gradient(90deg, transparent, transparent 23px, rgb(241 245 249 / 5%) 24px),
+    var(--color-panel);
 }
 
 .join-form-panel,
 .join-confirmation {
   min-width: 0;
   padding: clamp(20px, 4vw, 34px);
-  border: 1px solid #333127;
-  background: linear-gradient(155deg, #161711 0%, #11120f 68%);
+  border: 1px solid var(--color-rule);
+  background: linear-gradient(155deg, var(--color-panel) 0%, var(--color-canvas) 68%);
   box-shadow: 0 22px 64px rgb(0 0 0 / 22%);
 }
 
@@ -131,7 +131,7 @@
   justify-content: space-between;
   gap: 15px;
   padding-bottom: 20px;
-  border-bottom: 1px solid #2b2c23;
+  border-bottom: 1px solid var(--color-rule);
 }
 
 .join-form-heading h2,
@@ -146,7 +146,7 @@
 
 .join-form-heading > span {
   padding-top: 4px;
-  color: #77786d;
+  color: var(--color-secondary);
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 10px;
   font-weight: 600;
@@ -164,7 +164,7 @@
   display: grid;
   min-width: 0;
   gap: 7px;
-  color: #d3d0c2;
+  color: var(--color-cream);
   font-size: 10px;
   font-weight: 650;
 }
@@ -175,7 +175,7 @@
 
 .join-field > span small {
   margin-left: 4px;
-  color: #77786d;
+  color: var(--color-secondary);
   font-size: 9px;
   font-weight: 500;
 }
@@ -186,10 +186,10 @@
   width: 100%;
   min-height: 43px;
   padding: 10px 11px;
-  border: 1px solid #37382e;
+  border: 1px solid var(--color-rule);
   border-radius: 0;
-  color: #e8e5d8;
-  background: #0d0e0b;
+  color: var(--color-cream);
+  background: var(--color-canvas);
   font: inherit;
   font-size: 11px;
 }
@@ -201,14 +201,14 @@
 
 .join-field input::placeholder,
 .join-field textarea::placeholder {
-  color: #6f7067;
+  color: var(--color-secondary);
 }
 
 .join-field input:focus,
 .join-field select:focus,
 .join-field textarea:focus {
-  border-color: #a58a4d;
-  outline: 2px solid rgb(216 183 100 / 25%);
+  border-color: var(--color-primary);
+  outline: 2px solid rgb(230 57 70 / 24%);
   outline-offset: 1px;
 }
 
@@ -217,17 +217,212 @@
 }
 
 .join-field > small {
-  color: #808177;
+  color: var(--color-secondary);
   font-size: 8px;
   font-weight: 500;
   line-height: 1.5;
+}
+
+.join-payment-methods {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.join-payment-methods legend {
+  margin-bottom: 9px;
+  color: var(--color-cream);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.join-payment-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.join-payment-option {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--color-rule);
+  color: var(--color-secondary);
+  background: var(--color-canvas);
+  cursor: pointer;
+}
+
+.join-payment-option.is-selected {
+  border-color: var(--color-primary);
+  color: var(--color-cream);
+  background: rgb(230 57 70 / 8%);
+}
+
+.join-payment-option input {
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: var(--color-primary);
+}
+
+.join-payment-option > span {
+  display: grid;
+  gap: 5px;
+}
+
+.join-payment-option strong {
+  font-size: 10px;
+}
+
+.join-payment-option small {
+  color: var(--color-secondary);
+  font-size: 8px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.join-payment-option.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.join-upi-unavailable {
+  margin: 0;
+  color: #fbbf24;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.join-upi-panel {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-panel);
+}
+
+.join-upi-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--color-primary-hover);
+}
+
+.join-upi-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.join-upi-heading strong {
+  color: var(--color-cream);
+  font-size: 12px;
+}
+
+.join-upi-heading small {
+  color: var(--color-secondary);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.join-upi-payment-details {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center;
+  gap: 15px;
+}
+
+.join-upi-qr {
+  display: block;
+  width: 132px;
+  height: 132px;
+  padding: 7px;
+  background: var(--color-cream);
+  object-fit: contain;
+}
+
+.join-upi-qr-loading {
+  display: grid;
+  place-items: center;
+  color: var(--color-secondary);
+  font-size: 8px;
+  text-align: center;
+}
+
+.join-upi-payment-info {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.join-upi-payee {
+  color: var(--color-secondary);
+  font-size: 9px;
+}
+
+.join-upi-copy {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--color-rule);
+  color: var(--color-cream);
+  background: var(--color-canvas);
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.join-upi-copy > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.join-upi-payment-info > small {
+  color: var(--color-secondary);
+  font-size: 8px;
+}
+
+.join-upi-amount {
+  color: var(--color-primary-hover);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.join-upi-open-app {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid var(--color-primary);
+  color: var(--color-cream);
+  background: var(--color-primary);
+  font-size: 9px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.join-upi-open-app:hover {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+}
+
+.join-upi-utr-field {
+  max-width: 360px;
 }
 
 .join-consent {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  color: #a4a497;
+  color: var(--color-secondary);
   font-size: 9px;
   font-weight: 500;
   line-height: 1.55;
@@ -237,7 +432,7 @@
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
-  accent-color: var(--color-gold);
+  accent-color: var(--color-primary);
 }
 
 .join-honeypot {
@@ -257,9 +452,9 @@
   align-items: center;
   justify-content: center;
   padding: 0 15px;
-  border: 1px solid var(--color-gold);
-  color: #17150e;
-  background: var(--color-gold);
+  border: 1px solid var(--color-primary);
+  color: var(--color-cream);
+  background: var(--color-primary);
   font-size: 10px;
   font-weight: 800;
   text-decoration: none;
@@ -269,8 +464,8 @@
 
 .join-submit:hover,
 .join-secondary-button:hover {
-  border-color: #e8cc7c;
-  background: #e8cc7c;
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
 }
 
 .join-submit:disabled {
@@ -280,7 +475,7 @@
 
 .join-privacy {
   margin: -6px 0 0;
-  color: #77786d;
+  color: var(--color-secondary);
   font-size: 8px;
   line-height: 1.55;
   text-align: center;
@@ -289,10 +484,10 @@
 .join-form-message {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid #604039;
-  border-left: 2px solid var(--color-red);
-  color: #d6bdb5;
-  background: #1b1210;
+  border: 1px solid rgb(230 57 70 / 32%);
+  border-left: 2px solid var(--color-primary);
+  color: #ffc4c9;
+  background: rgb(230 57 70 / 8%);
   font-size: 9px;
   line-height: 1.6;
 }
@@ -312,6 +507,12 @@
   background: #172016;
 }
 
+.join-confirm-icon-pending {
+  border-color: rgb(230 57 70 / 35%);
+  color: var(--color-primary-hover);
+  background: rgb(230 57 70 / 10%);
+}
+
 .join-confirmation h2 {
   margin-bottom: 20px;
   font-size: 36px;
@@ -321,13 +522,13 @@
   display: grid;
   gap: 7px;
   padding: 13px 14px;
-  border: 1px solid #49412e;
-  background: #19170f;
+  border: 1px solid rgb(230 57 70 / 35%);
+  background: rgb(230 57 70 / 8%);
 }
 
 .join-reference span,
 .join-summary dt {
-  color: #8f907f;
+  color: var(--color-secondary);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -336,7 +537,7 @@
 
 .join-reference strong {
   overflow-wrap: anywhere;
-  color: var(--color-gold);
+  color: var(--color-primary-hover);
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 17px;
   font-weight: 600;
@@ -353,7 +554,7 @@
   grid-template-columns: minmax(105px, 0.7fr) minmax(0, 1.3fr);
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid #2b2c23;
+  border-bottom: 1px solid var(--color-rule);
 }
 
 .join-summary dt,
@@ -362,7 +563,7 @@
 }
 
 .join-summary dd {
-  color: #dedbcc;
+  color: var(--color-cream);
   font-size: 10px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -373,9 +574,9 @@
   align-items: flex-start;
   gap: 9px;
   padding: 12px;
-  border: 1px solid #3e3828;
-  color: #c7bc99;
-  background: #19170f;
+  border: 1px solid var(--color-rule);
+  color: var(--color-secondary);
+  background: var(--color-panel);
   font-size: 9px;
   line-height: 1.6;
 }
@@ -397,9 +598,9 @@
 
 .join-whatsapp-failed,
 .join-whatsapp-unavailable {
-  border-color: #604039;
-  color: #d6bdb5;
-  background: #1b1210;
+  border-color: rgb(230 57 70 / 32%);
+  color: #ffc4c9;
+  background: rgb(230 57 70 / 8%);
 }
 
 .join-whatsapp-failed svg,
@@ -409,16 +610,16 @@
 
 .join-review-note {
   margin: 15px 0;
-  color: #88897e;
+  color: var(--color-secondary);
   font-size: 9px;
   line-height: 1.6;
 }
 
 .join-secondary-button {
   min-height: 41px;
-  border-color: #51452e;
-  color: var(--color-gold);
-  background: #1b1911;
+  border-color: var(--color-rule);
+  color: var(--color-cream);
+  background: var(--color-panel);
 }
 
 .join-footer {
@@ -426,15 +627,15 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px clamp(19px, 5vw, 70px);
-  border-top: 1px solid #292a22;
-  color: #77786d;
+  border-top: 1px solid var(--color-rule);
+  color: var(--color-secondary);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.09em;
 }
 
 .join-footer span:first-child {
-  color: #a39469;
+  color: var(--color-primary-hover);
 }
 
 @media (max-width: 760px) {
@@ -501,6 +702,19 @@
 
   .join-field-wide {
     grid-column: auto;
+  }
+
+  .join-payment-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .join-upi-payment-details {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .join-upi-payment-info {
+    justify-items: center;
   }
 
   .join-summary > div {

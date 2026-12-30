@@ -58,7 +58,12 @@ before using the dashboard or member actions:
    `supabase/migrations/20261230000007_numeric_member_roll_numbers.sql` to
    assign simple numeric roll numbers to new members. Then run
    `supabase/migrations/20261230000008_public_invoice.sql` to enable the
-   read-only public invoice RPC. Apply all ten migrations in timestamp order.
+   read-only public invoice RPC. Then run
+   `supabase/migrations/20261230000009_expiry_reminders.sql` to schedule daily
+   expiry reminders. Finally, run
+   `supabase/migrations/20261230000010_upi_join_requests.sql` to enable public
+   UPI payment settings and admin-reviewed UPI enrollment claims. Apply all
+   twelve migrations in timestamp order.
 5. In **Authentication → Users**, create an administrator account. Then run
    this in the SQL Editor, replacing the email with that account's email:
 
@@ -107,8 +112,14 @@ plan records. It does not alter existing member, attendance, or payment rows.
   and an approval flow through the existing member form.
 - Mobile-first `/join` requests with live membership plans, a reference ID,
   optional contact details, preferred start date, and consent-gated WhatsApp
-  confirmation. Public submissions remain inquiries; admin approval creates
-  member records.
+  confirmation. Cash submissions remain inquiries; UPI payment claims require
+  admin verification before membership creation.
+- `/join` Cash requests and amount-specific GPay / UPI QR payments. UPI UTRs are
+  stored as pending claims and become members/payments only after an admin
+  verifies the credit and approves enrollment.
+- Admin UPI ID/payee settings and a pending UPI enrollment review queue under
+  **Settings**. The review RPC creates the member and payment atomically and
+  sends the invoice through `send-whatsapp` as a best-effort follow-up.
 - Admin Registration QR preview, saved public HTTPS URL, PNG download, and a
   print-ready Black + Gold reception poster.
 - WhatsApp welcome and invoice templates, plus scheduled membership-expiry
@@ -200,20 +211,39 @@ admin-only saved public URL, and adds a deduplicated notification link and phone
 rate limit. It does not update or delete existing member, attendance, payment,
 or inquiry records.
 
-The QR self-registration route is `/join`. Anonymous visitors can insert only
-inquiry fields through the existing RLS policy; they cannot read inquiries or
-write to `members`. After saving a consented inquiry, the form invokes
-`send-whatsapp` with `gym_welcome`, language `en`, and
-`[memberName, planName]`. WhatsApp errors are logged in the browser console
-and do not prevent the registration confirmation. Admins
-can review requests under **Inquiries**.
+The self-registration route is `/join`. Cash requests are saved to
+`member_inquiries` with `payment_method = 'cash'`; anonymous visitors cannot
+read inquiries or write directly to `members`. After saving a consented cash
+request, the form invokes `send-whatsapp` with `gym_welcome`, language `en`, and
+`[memberName, planName]`. WhatsApp errors do not prevent the request
+confirmation. Admins can review cash requests under **Inquiries**.
 **Approve & enroll** uses the existing member form, then requests the
 `gym_invoice` WhatsApp template after the member and approval are saved.
 
+For GPay / UPI, the public page reads the configured UPI ID and payee name,
+generates a QR/deep link for the selected plan amount, and submits a 12-digit
+UTR to the restricted `submit_upi_join_request` RPC. The RPC stores a pending
+claim only; it does not expose member writes or treat a typed UTR as proof of
+payment. In **Settings**, verify that the UTR matches a settled credit in the
+gym's UPI account before choosing **Verify UTR & enroll**. That admin-only RPC
+creates the member and paid UPI ledger entry in one transaction, then the app
+attempts to send the `gym_invoice` WhatsApp template. A failed WhatsApp send
+does not undo the verified enrollment.
+
+Run
+`supabase/migrations/20261230000010_upi_join_requests.sql` in the Supabase SQL
+Editor after migrations `20261230000000` through `20261230000009`. The migration
+extends the existing `gym_public_settings` table with public UPI ID/payee
+fields, adds the cash payment method to inquiry records, and creates the
+rate-limited UPI claim RPC and admin review RPC. Set UPI ID and payee name in
+the Admin **Settings** page. Leave both fields blank to disable UPI; no payment
+provider or settlement webhook is configured by this flow.
+
 This checkout does not contain a `send-whatsapp` Edge Function source directory.
 Deploy that function from its source project before expecting WhatsApp messages
-to send. The `/join` page calls it as a best-effort operation; a missing or
-failing function does not undo the saved inquiry.
+to send. cash `/join` requests call it as a best-effort operation; a missing or
+failing function does not undo the saved inquiry. The UPI invoice message is
+attempted only after an admin verifies the UTR and enrolls the member.
 
 The Edge Function source is maintained outside this checkout, so deploy code
 changes from that source project. If the function returns HTTP 401, inspect its

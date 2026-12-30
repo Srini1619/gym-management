@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, Dumbbell } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Dumbbell, ExternalLink, QrCode } from 'lucide-react'
+import QRCode from 'qrcode'
 import { formatCurrency } from '../lib/membership'
 import {
   normalizeWhatsAppApiPhone,
   normalizeWhatsAppPhone,
   validateSelfRegistration,
 } from '../lib/selfRegistration'
+import {
+  buildUpiPaymentUri,
+  validateUpiTransactionId,
+} from '../lib/upi'
 import { buildGymWelcomeParams, isWhatsAppSendSuccessful } from '../lib/whatsapp'
 import './SelfRegistration.css'
 
@@ -38,7 +43,16 @@ export default function SelfRegistrationPage({ supabase }) {
   const [preferredPlan, setPreferredPlan] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('cash')
+  const [upiSettings, setUpiSettings] = useState(null)
+  const [upiSettingsState, setUpiSettingsState] = useState(supabase ? 'loading' : 'unconfigured')
+  const [upiSettingsError, setUpiSettingsError] = useState('')
+  const [upiQrCode, setUpiQrCode] = useState({ uri: '', dataUrl: '' })
+  const [upiQrError, setUpiQrError] = useState({ uri: '', message: '' })
+  const [upiCopyMessage, setUpiCopyMessage] = useState('')
+  const [transactionId, setTransactionId] = useState('')
   const [submission, setSubmission] = useState(null)
+  const [upiSubmission, setUpiSubmission] = useState(null)
 
   useEffect(() => {
     if (!supabase) {
@@ -73,6 +87,105 @@ export default function SelfRegistrationPage({ supabase }) {
       cancelled = true
     }
   }, [supabase])
+
+  useEffect(() => {
+    if (!supabase) {
+      return undefined
+    }
+
+    let cancelled = false
+    supabase
+      .from('gym_public_settings')
+      .select('upi_id,upi_payee_name')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) {
+          return
+        }
+        if (error) {
+          setUpiSettingsError(error.message)
+          setUpiSettingsState('unavailable')
+          return
+        }
+        setUpiSettings(data)
+        setUpiSettingsError('')
+        setUpiSettingsState('ready')
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setUpiSettingsError(
+            error instanceof Error ? error.message : 'UPI payment settings could not be loaded.',
+          )
+          setUpiSettingsState('unavailable')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [supabase])
+
+  const selectedPlan = plans.find((plan) => plan.name === preferredPlan)
+  const hasUpiSettings = Boolean(upiSettings?.upi_id && upiSettings?.upi_payee_name)
+  const canUseUpi = hasUpiSettings && Number(selectedPlan?.price) > 0
+  let upiPaymentUri = ''
+  let upiLinkError = ''
+  if (hasUpiSettings && selectedPlan && Number(selectedPlan.price) > 0) {
+    try {
+      upiPaymentUri = buildUpiPaymentUri(
+        upiSettings.upi_id,
+        upiSettings.upi_payee_name,
+        selectedPlan.price,
+      )
+    } catch (error) {
+      upiLinkError = error instanceof Error ? error.message : 'UPI payment details are invalid.'
+    }
+  }
+
+  useEffect(() => {
+    if (paymentMethod !== 'upi' || !upiPaymentUri) {
+      return undefined
+    }
+
+    let cancelled = false
+    QRCode.toDataURL(upiPaymentUri, {
+      width: 260,
+      margin: 2,
+      errorCorrectionLevel: 'H',
+      color: { dark: '#121214', light: '#F1F5F9' },
+    })
+      .then((dataUrl) => {
+        if (!cancelled) {
+          setUpiQrCode({ uri: upiPaymentUri, dataUrl })
+          setUpiQrError({ uri: '', message: '' })
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setUpiQrError({
+            uri: upiPaymentUri,
+            message: error instanceof Error ? error.message : 'The UPI QR code could not be generated.',
+          })
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [paymentMethod, upiPaymentUri])
+
+  async function copyUpiId() {
+    if (!upiSettings?.upi_id) {
+      return
+    }
+    setUpiCopyMessage('')
+    try {
+      await navigator.clipboard.writeText(upiSettings.upi_id)
+      setUpiCopyMessage('UPI ID copied.')
+    } catch {
+      setUpiCopyMessage('Copy is unavailable. Select the UPI ID and copy it manually.')
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -109,13 +222,67 @@ export default function SelfRegistrationPage({ supabase }) {
       return
     }
 
+    const selectedPaymentMethod = String(values.get('payment_method') ?? 'cash')
+    if (!['cash', 'upi'].includes(selectedPaymentMethod)) {
+      setFormError('Choose Cash at Gym or GPay / UPI.')
+      return
+    }
+    if (selectedPaymentMethod === 'upi') {
+      if (!hasUpiSettings) {
+        setFormError('GPay / UPI is not configured. Choose Cash at Gym or contact the gym team.')
+        return
+      }
+      if (!selectedPlan || Number(selectedPlan.price) <= 0) {
+        setFormError('This plan does not have a payable price. Choose Cash at Gym or contact the team.')
+        return
+      }
+      const transactionError = validateUpiTransactionId(values.get('transaction_id'))
+      if (transactionError) {
+        setFormError(transactionError)
+        return
+      }
+    }
+
     setSubmitting(true)
     try {
-      const referenceId = crypto.randomUUID()
       const phoneNumber = normalizeWhatsAppPhone(fields.phone_number)
       const emergencyContact = fields.emergency_contact
         ? normalizeWhatsAppPhone(fields.emergency_contact)
         : null
+
+      if (selectedPaymentMethod === 'upi') {
+        const utr = String(values.get('transaction_id') ?? '').trim()
+        const { data, error } = await supabase.rpc('submit_upi_join_request', {
+          p_full_name: fields.full_name,
+          p_phone_number: phoneNumber,
+          p_email: fields.email || null,
+          p_emergency_contact: emergencyContact,
+          p_preferred_plan: fields.preferred_plan,
+          p_preferred_start_date: fields.preferred_start_date,
+          p_transaction_id: utr,
+          p_message: fields.message || null,
+          p_whatsapp_consent: fields.whatsapp_consent,
+        })
+        if (error) {
+          throw new Error(error.message)
+        }
+        if (!data?.request_id || !Number.isFinite(Number(data.amount))) {
+          throw new Error('The database did not return a UPI verification reference.')
+        }
+
+        setUpiSubmission({
+          ...fields,
+          phone_number: phoneNumber,
+          emergency_contact: emergencyContact,
+          transactionId: utr,
+          amount: Number(data.amount),
+          referenceId: data.request_id,
+        })
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+
+      const referenceId = crypto.randomUUID()
       const { error } = await supabase.from('member_inquiries').insert({
         id: referenceId,
         lead_type: 'registration',
@@ -127,6 +294,7 @@ export default function SelfRegistrationPage({ supabase }) {
         emergency_contact: emergencyContact,
         message: fields.message || null,
         whatsapp_consent: true,
+        payment_method: 'cash',
       })
       if (error) {
         throw new Error(error.message)
@@ -168,6 +336,7 @@ export default function SelfRegistrationPage({ supabase }) {
         ...fields,
         phone_number: phoneNumber,
         emergency_contact: emergencyContact,
+        payment_method: 'cash',
         referenceId,
       })
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -180,7 +349,8 @@ export default function SelfRegistrationPage({ supabase }) {
     }
   }
 
-  const chosenPlan = plans.find((plan) => plan.name === submission?.preferred_plan)
+  const confirmation = submission ?? upiSubmission
+  const chosenPlan = plans.find((plan) => plan.name === confirmation?.preferred_plan)
 
   return (
     <main className="self-registration">
@@ -199,10 +369,18 @@ export default function SelfRegistrationPage({ supabase }) {
         <section className="join-intro">
           <div className="join-intro-rule" />
           <p className="join-kicker">At the gym? Start here.</p>
-          <h1>{submission ? 'We’ve got your request.' : <>Your next chapter<br />starts on the floor.</>}</h1>
+          <h1>
+            {submission
+              ? 'We’ve got your request.'
+              : upiSubmission
+                ? 'Payment under review.'
+                : <>Your next chapter<br />starts on the floor.</>}
+          </h1>
           <p>
             {submission
               ? 'Your details are with our team. Keep this reference handy while we review your preferred plan.'
+              : upiSubmission
+                ? 'We have your UPI details. Your membership will activate after the team verifies the payment.'
               : 'Share a few details with the team. We’ll review your plan and get back to you.'}
           </p>
           <span className="join-intro-mark" aria-hidden="true"><Dumbbell size={80} strokeWidth={1} /></span>
@@ -235,6 +413,27 @@ export default function SelfRegistrationPage({ supabase }) {
             </dl>
             <p className="join-review-note">
               This is a request only. Your membership begins after the gym team reviews and enrolls you.
+            </p>
+            <a className="join-secondary-button" href="/">Return to gym website</a>
+          </section>
+        ) : upiSubmission ? (
+          <section className="join-confirmation" aria-labelledby="join-upi-confirmation-title">
+            <div className="join-confirm-icon join-confirm-icon-pending"><Check size={23} aria-hidden="true" /></div>
+            <p className="join-kicker">UPI payment submitted</p>
+            <h2 id="join-upi-confirmation-title">Thanks, {upiSubmission.full_name.split(/\s+/)[0]}.</h2>
+            <div className="join-reference">
+              <span>UPI verification reference</span>
+              <strong>{upiSubmission.referenceId}</strong>
+            </div>
+            <dl className="join-summary">
+              <div><dt>Phone</dt><dd>{formatPhone(upiSubmission.phone_number)}</dd></div>
+              <div><dt>Plan</dt><dd>{chosenPlan?.name ?? upiSubmission.preferred_plan}</dd></div>
+              <div><dt>Amount submitted</dt><dd>{formatCurrency(upiSubmission.amount)}</dd></div>
+              <div><dt>UPI transaction ID / UTR</dt><dd>{upiSubmission.transactionId}</dd></div>
+              <div><dt>Preferred start</dt><dd>{formatDate(upiSubmission.preferred_start_date)}</dd></div>
+            </dl>
+            <p className="join-review-note">
+              Membership activation is pending manual payment verification. We’ll send your invoice and roll number after the gym team confirms the UTR.
             </p>
             <a className="join-secondary-button" href="/">Return to gym website</a>
           </section>
@@ -304,7 +503,15 @@ export default function SelfRegistrationPage({ supabase }) {
                 <span>Preferred plan</span>
                 <select
                   disabled={plansState !== 'ready' || plans.length === 0}
-                  onChange={(event) => setPreferredPlan(event.target.value)}
+                  onChange={(event) => {
+                    const nextPlanName = event.target.value
+                    const nextPlan = plans.find((plan) => plan.name === nextPlanName)
+                    setPreferredPlan(nextPlanName)
+                    if (paymentMethod === 'upi' && (!nextPlan || Number(nextPlan.price) <= 0)) {
+                      setPaymentMethod('cash')
+                      setTransactionId('')
+                    }
+                  }}
                   required
                   value={preferredPlan}
                 >
@@ -348,13 +555,131 @@ export default function SelfRegistrationPage({ supabase }) {
                   rows={3}
                 />
               </label>
+              <fieldset className="join-payment-methods join-field-wide">
+                <legend>Payment method</legend>
+                <div className="join-payment-options">
+                  <label className={`join-payment-option${paymentMethod === 'upi' ? ' is-selected' : ''}${canUseUpi ? '' : ' is-disabled'}`}>
+                    <input
+                      checked={paymentMethod === 'upi'}
+                      disabled={!canUseUpi}
+                      name="payment_method"
+                      onChange={() => {
+                        setPaymentMethod('upi')
+                        setFormError('')
+                      }}
+                      type="radio"
+                      value="upi"
+                    />
+                    <span>
+                      <strong>GPay / UPI</strong>
+                      <small>Pay now · activation after verification</small>
+                    </span>
+                  </label>
+                  <label className={`join-payment-option${paymentMethod === 'cash' ? ' is-selected' : ''}`}>
+                    <input
+                      checked={paymentMethod === 'cash'}
+                      name="payment_method"
+                      onChange={() => {
+                        setPaymentMethod('cash')
+                        setFormError('')
+                      }}
+                      type="radio"
+                      value="cash"
+                    />
+                    <span>
+                      <strong>Cash at Gym</strong>
+                      <small>Request approval from the team</small>
+                    </span>
+                  </label>
+                </div>
+                {!hasUpiSettings && (
+                  <p className="join-upi-unavailable" role="status">
+                    {upiSettingsState === 'loading'
+                      ? 'Loading UPI payment settings…'
+                      : upiSettingsState === 'unavailable'
+                        ? `UPI settings could not be loaded. ${upiSettingsError} Choose Cash at Gym or contact the team.`
+                        : 'GPay / UPI is not configured yet. Choose Cash at Gym or contact the team.'}
+                  </p>
+                )}
+                {hasUpiSettings && preferredPlan && !canUseUpi && (
+                  <p className="join-upi-unavailable" role="status">
+                    This plan does not have a price set for online payment. Choose Cash at Gym or contact the team.
+                  </p>
+                )}
+              </fieldset>
+              {paymentMethod === 'upi' && (
+                <section className="join-upi-panel join-field-wide" aria-label="GPay and UPI payment details">
+                  <div className="join-upi-heading">
+                    <QrCode size={18} aria-hidden="true" />
+                    <div>
+                      <strong>Pay {selectedPlan ? formatCurrency(selectedPlan.price) : 'your plan amount'}</strong>
+                      <small>Scan with any UPI app. Your payment will be verified by the gym team.</small>
+                    </div>
+                  </div>
+                  {upiLinkError && <p className="join-form-message join-form-error">{upiLinkError}</p>}
+                  {upiPaymentUri && upiQrError.uri === upiPaymentUri && upiQrError.message && (
+                    <p className="join-form-message join-form-error">{upiQrError.message}</p>
+                  )}
+                  {upiPaymentUri && (
+                    <div className="join-upi-payment-details">
+                      {upiQrCode.uri === upiPaymentUri && upiQrCode.dataUrl ? (
+                        <img className="join-upi-qr" src={upiQrCode.dataUrl} alt="QR code for this membership payment" />
+                      ) : (
+                        <div className="join-upi-qr join-upi-qr-loading" role="status">
+                          {upiQrError.uri === upiPaymentUri && upiQrError.message
+                            ? 'UPI QR unavailable'
+                            : 'Generating UPI QR…'}
+                        </div>
+                      )}
+                      <div className="join-upi-payment-info">
+                        <span className="join-upi-payee">{upiSettings.upi_payee_name}</span>
+                        <button
+                          aria-label={`Copy UPI ID ${upiSettings.upi_id}`}
+                          className="join-upi-copy"
+                          onClick={copyUpiId}
+                          type="button"
+                        >
+                          <span>{upiSettings.upi_id}</span>
+                          <Copy size={14} aria-hidden="true" />
+                        </button>
+                        {upiCopyMessage && <small role="status">{upiCopyMessage}</small>}
+                        <strong className="join-upi-amount">
+                          {selectedPlan ? formatCurrency(selectedPlan.price) : ''}
+                        </strong>
+                        <a
+                          className="join-upi-open-app"
+                          href={upiPaymentUri}
+                        >
+                          <ExternalLink size={14} aria-hidden="true" />
+                          Open GPay / UPI App
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                  <label className="join-field join-upi-utr-field">
+                    <span>UPI transaction ID / UTR</span>
+                    <input
+                      autoComplete="off"
+                      inputMode="numeric"
+                      maxLength={12}
+                      name="transaction_id"
+                      onChange={(event) => setTransactionId(event.target.value)}
+                      pattern="[0-9]{12}"
+                      placeholder="12-digit reference number"
+                      required
+                      value={transactionId}
+                    />
+                    <small>Enter the UTR shown in your UPI app after paying.</small>
+                  </label>
+                </section>
+              )}
               <label className="join-honeypot" aria-hidden="true">
                 Leave this field empty
                 <input autoComplete="off" name="website_url" tabIndex={-1} />
               </label>
               <label className="join-consent join-field-wide">
                 <input name="whatsapp_consent" required type="checkbox" />
-                <span>I agree to receive one WhatsApp message confirming this registration request.</span>
+                <span>I agree to receive a WhatsApp update about this registration and payment.</span>
               </label>
               {formError && (
                 <p className="join-form-message join-form-error join-field-wide" role="alert">
@@ -367,14 +692,19 @@ export default function SelfRegistrationPage({ supabase }) {
                   !supabase ||
                   submitting ||
                   plansState !== 'ready' ||
-                  plans.length === 0
+                  plans.length === 0 ||
+                  (paymentMethod === 'upi' && !canUseUpi)
                 }
                 type="submit"
               >
-                {submitting ? 'Sending request…' : 'Send registration request'}
+                {submitting
+                  ? paymentMethod === 'upi' ? 'Submitting UTR…' : 'Sending request…'
+                  : paymentMethod === 'upi' ? 'Submit UTR for verification' : 'Send cash request'}
               </button>
               <p className="join-privacy join-field-wide">
-                Your request is saved for staff review, not added directly to member records.
+                {paymentMethod === 'upi'
+                  ? 'A submitted UTR is not verified automatically. Membership activates only after the gym confirms payment.'
+                  : 'Your request is saved for staff review, not added directly to member records.'}
               </p>
             </form>
           </section>

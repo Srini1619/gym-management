@@ -31,6 +31,7 @@ import PublicWebsitePage from './pages/PublicWebsitePage'
 import PublicCheckInPage from './pages/PublicCheckInPage'
 import PublicInvoicePage from './pages/PublicInvoicePage'
 import RegistrationQrPage from './pages/RegistrationQrPage'
+import SettingsPage from './pages/SettingsPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
 import { supabase, supabaseSetupMessage } from './lib/supabase'
@@ -373,6 +374,8 @@ function AppShell({ session, onSignOut, supabaseClient }) {
           />
         ) : activePage === 'whatsapp' ? (
           <WhatsAppNotificationsPage supabase={supabaseClient} userId={session?.user?.id} />
+        ) : activePage === 'settings' ? (
+          <SettingsPage supabase={supabaseClient} userId={session?.user?.id} />
         ) : activePage === 'portal' ? (
           <div className="dashboard-content portal-admin-page">
             <section className="welcome-row" aria-labelledby="portal-admin-heading">
