@@ -13,6 +13,7 @@ import {
   MessageSquareText,
   QrCode,
   Settings2,
+  TrendingDown,
   UserRound,
   UsersRound,
   WalletCards,
@@ -26,6 +27,7 @@ import MembershipPlansPage from './pages/MembershipPlansPage'
 import PaymentsPage from './pages/PaymentsPage'
 import ExpiryManagementPage from './pages/ExpiryManagementPage'
 import ExcelReportsPage from './pages/ExcelReportsPage'
+import ExpensesPage from './pages/ExpensesPage'
 import FitnessPlansPage from './pages/FitnessPlansPage'
 import MemberInquiriesPage from './pages/MemberInquiriesPage'
 import MemberLoginPage from './pages/MemberLoginPage'
@@ -52,6 +54,7 @@ const navigation = [
   { id: 'checkin-qr', label: 'Check-in QR', icon: QrCode },
   { id: 'plans', label: 'Membership Plans', icon: Dumbbell },
   { id: 'payments', label: 'Payments', icon: WalletCards },
+  { id: 'expenses', label: 'Expenses & Profit', icon: TrendingDown },
   { id: 'expiry', label: 'Expiry Management', icon: Clock3 },
   { id: 'whatsapp', label: 'WhatsApp Notifications', icon: MessageSquareText },
   { id: 'reports', label: 'Excel Reports', icon: FileSpreadsheet },
@@ -232,6 +235,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
               'checkin-qr',
               'plans',
               'payments',
+              'expenses',
               'expiry',
               'reports',
               'whatsapp',
@@ -347,6 +351,8 @@ function AppShell({ session, onSignOut, supabaseClient }) {
           <MembershipPlansPage supabase={supabaseClient} />
         ) : activePage === 'payments' ? (
           <PaymentsPage supabase={supabaseClient} />
+        ) : activePage === 'expenses' ? (
+          <ExpensesPage supabase={supabaseClient} userId={session?.user?.id} />
         ) : activePage === 'expiry' ? (
           <ExpiryManagementPage
             onRenew={(member) => {

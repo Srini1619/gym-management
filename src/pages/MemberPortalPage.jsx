@@ -14,8 +14,10 @@ import {
   Zap,
 } from 'lucide-react'
 import DigitalMemberCard from '../components/DigitalMemberCard'
+import InstallAppButton from '../components/InstallAppButton'
 import LiveCrowdMeter from '../components/LiveCrowdMeter'
 import ProgressTracker from '../components/ProgressTracker'
+import RestTimer from '../components/RestTimer'
 import StreakLeaderboard from '../components/StreakLeaderboard'
 import UpiQrCard from '../components/UpiQrCard'
 import {
@@ -93,6 +95,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const [fitnessPlan, setFitnessPlan] = useState(null)
   const [selectedPplDay, setSelectedPplDay] = useState(null)
   const [completedExercises, setCompletedExercises] = useState([])
+  const [restTimerSignal, setRestTimerSignal] = useState(0)
   const [refreshKey, setRefreshKey] = useState(0)
   const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [newPassword, setNewPassword] = useState('')
@@ -274,6 +277,9 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
     const next = completedExercises.includes(key)
       ? completedExercises.filter((item) => item !== key)
       : [...completedExercises, key]
+    if (!completedExercises.includes(key)) {
+      setRestTimerSignal((s) => s + 1)
+    }
     setCompletedExercises(next)
     await supabase
       .from('member_workout_logs')
@@ -344,6 +350,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           <span>GYM<span> MANAGEMENT</span><small>MEMBER PORTAL</small></span>
         </a>
         <div className="member-portal-topbar-actions">
+          <InstallAppButton label="Install" />
           <button
             className="secondary-button"
             onClick={() => {
@@ -758,6 +765,8 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                     <p className="table-message">No workout plan assigned yet. Ask your coach to set one up.</p>
                   </section>
                 )}
+
+                <RestTimer autoStartSignal={restTimerSignal} />
 
                 <ProgressTracker supabase={supabase} memberId={member.id} />
               </div>

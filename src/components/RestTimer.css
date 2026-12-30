@@ -1,0 +1,138 @@
+.rest-timer-card {
+  display: grid;
+  gap: 14px;
+}
+
+.rest-timer-card.is-finished {
+  border-color: rgb(34 197 94 / 55%);
+  box-shadow: 0 0 0 1px rgb(34 197 94 / 30%), 0 16px 34px rgb(34 197 94 / 14%);
+}
+
+.rest-timer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rest-timer-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--color-cream);
+  font-size: 15px;
+}
+
+.rest-timer-body {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+
+.rest-timer-ring {
+  position: relative;
+  width: 108px;
+  height: 108px;
+}
+
+.rest-timer-ring svg {
+  width: 108px;
+  height: 108px;
+  transform: rotate(-90deg);
+}
+
+.rest-ring-track {
+  fill: none;
+  stroke: rgb(234 241 251 / 9%);
+  stroke-width: 7;
+}
+
+.rest-ring-progress {
+  fill: none;
+  stroke: #3b82f6;
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 900ms linear, stroke 220ms ease;
+}
+
+.rest-timer-card.is-finished .rest-ring-progress {
+  stroke: #22c55e;
+}
+
+.rest-timer-readout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+
+.rest-timer-readout strong {
+  color: var(--color-cream);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.rest-timer-readout small {
+  margin-top: 3px;
+  color: #60a5fa;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.rest-timer-card.is-finished .rest-timer-readout small {
+  color: #4ade80;
+}
+
+.rest-timer-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.rest-timer-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rest-preset-btn {
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid var(--color-rule);
+  color: var(--color-secondary);
+  background: var(--color-canvas);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rest-preset-btn.is-active {
+  color: var(--color-cream);
+  border-color: var(--color-primary-hover);
+  background: rgb(37 99 235 / 22%);
+}
+
+.rest-timer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+@media (max-width: 480px) {
+  .rest-timer-body {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .rest-timer-controls {
+    width: 100%;
+    justify-items: center;
+  }
+}
