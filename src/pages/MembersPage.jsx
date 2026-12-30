@@ -10,8 +10,7 @@ import {
 } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import {
-  buildGymInvoiceParams,
-  isWhatsAppSendSuccessful,
+  buildInvoiceEmailData,
   whatsappFunctionErrorMessage,
 } from '../lib/whatsapp'
 import '../Modules.css'
@@ -240,57 +239,51 @@ function MemberForm({
             ? error.message
             : 'The inquiry could not be marked approved.'
         }
+      }
 
-        try {
-          const phone = normalizeWhatsAppApiPhone(result.data.phone_number)
-          if (!/^\d{8,15}$/.test(phone)) {
-            throw new Error('The member phone number must include a valid country code.')
-          }
-          const { data: invoice, error: invoiceError } = await supabase.rpc(
-            'get_public_invoice',
-            { p_member_id: result.data.id },
-          )
-          if (invoiceError) {
-            throw new Error(invoiceError.message)
-          }
-          if (!invoice?.member) {
-            throw new Error('Invoice details could not be loaded for the new member.')
-          }
-          const { data, error: notificationError } = await supabase.functions.invoke('send-whatsapp', {
-            body: {
-              phone,
-              templateName: 'gym_invoice',
-              languageCode: 'en',
-              params: buildGymInvoiceParams(invoice, window.location.origin),
-            },
-          })
-          if (notificationError) {
-            throw new Error(await whatsappFunctionErrorMessage(notificationError))
-          }
-          if (isWhatsAppSendSuccessful(data)) {
-            notificationMessage = 'WhatsApp welcome message sent.'
-          } else if (data?.status === 'pending') {
-            notificationMessage = `WhatsApp welcome remains Pending. ${data.message || ''}`.trim()
-          } else if (
-            data?.error ||
-            data?.success === false ||
-            data?.status === 'failed' ||
-            data?.status === 'error'
-          ) {
-            throw new Error(
-              typeof data.message === 'string'
-                ? data.message
-                : 'The WhatsApp function reported that the message was not sent.',
+      if (!member) {
+        const recipientEmail = String(result.data.email || registrationInquiry?.email || '').trim()
+        if (recipientEmail) {
+          try {
+            const { data: invoice, error: invoiceError } = await supabase.rpc(
+              'get_public_invoice',
+              { p_member_id: result.data.id },
             )
-          } else {
-            notificationMessage = `WhatsApp welcome was not confirmed: ${data?.message || 'Unknown notification status.'}`
+            if (invoiceError) {
+              throw new Error(invoiceError.message)
+            }
+            if (!invoice?.member) {
+              throw new Error('Invoice details could not be loaded for the new member.')
+            }
+            const { data: emailResult, error: notificationError } = await supabase.functions.invoke(
+              'send-email-notification',
+              {
+                body: {
+                  to: recipientEmail,
+                  eventType: 'invoice',
+                  data: buildInvoiceEmailData(invoice, window.location.origin),
+                },
+              },
+            )
+            if (notificationError) {
+              throw new Error(await whatsappFunctionErrorMessage(notificationError))
+            }
+            if (emailResult?.skipped) {
+              notificationMessage = `Invoice email skipped: ${emailResult.message || 'Set RESEND_API_KEY.'}`
+            } else if (emailResult?.sent) {
+              notificationMessage = `Full invoice email sent to ${recipientEmail}.`
+            } else {
+              notificationMessage = 'Invoice email was not confirmed.'
+            }
+          } catch (notificationError) {
+            notificationMessage = `Invoice email could not be queued: ${
+              notificationError instanceof Error
+                ? notificationError.message
+                : 'Unknown notification error.'
+            }`
           }
-        } catch (notificationError) {
-          notificationMessage = `WhatsApp welcome could not be queued: ${
-            notificationError instanceof Error
-              ? notificationError.message
-              : 'Unknown notification error.'
-          }`
+        } else {
+          notificationMessage = 'No email on file — invoice link is available in Payments.'
         }
       }
 
@@ -624,7 +617,7 @@ export default function MembersPage({
     setRegistrationNotice(
       registrationInquiry
         ? [approvalMessage, notificationMessage].filter(Boolean).join(' ')
-        : '',
+        : notificationMessage || '',
     )
     closeForm()
     setLoadState('loading')

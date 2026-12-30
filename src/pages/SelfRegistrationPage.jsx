@@ -310,23 +310,24 @@ export default function SelfRegistrationPage({ supabase }) {
               ondismiss: resolve,
             },
             handler(response) {
+              const paidRupees = Number(data.amountRupees ?? selectedPlan.price)
               supabase.functions.invoke('send-email-notification', {
-          body: {
-            eventType: 'owner_join_alert',
-            data: {
-              fullName: fields.full_name,
-              plan: fields.preferred_plan,
-              amount: Number(data.amount),
-            },
-          },
-        }).catch(() => {})
+                body: {
+                  eventType: 'owner_join_alert',
+                  data: {
+                    fullName: fields.full_name,
+                    plan: fields.preferred_plan,
+                    amount: paidRupees,
+                  },
+                },
+              }).catch(() => {})
 
-        setUpiSubmission({
+              setUpiSubmission({
                 ...fields,
                 phone_number: phoneNumber,
                 emergency_contact: emergencyContact,
                 transactionId: response.razorpay_payment_id || data.orderId,
-                amount: Number(data.amountRupees ?? selectedPlan.price),
+                amount: paidRupees,
                 referenceId: data.orderId,
                 autoVerified: true,
               })
@@ -369,6 +370,19 @@ export default function SelfRegistrationPage({ supabase }) {
             },
           },
         }).catch(() => {})
+
+        if (fields.email) {
+          supabase.functions.invoke('send-email-notification', {
+            body: {
+              to: fields.email,
+              eventType: 'welcome',
+              data: {
+                fullName: fields.full_name,
+                plan: fields.preferred_plan,
+              },
+            },
+          }).catch(() => {})
+        }
 
         setUpiSubmission({
           ...fields,

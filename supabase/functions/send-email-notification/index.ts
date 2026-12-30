@@ -14,10 +14,28 @@ function escapeHtml(value: string) {
     .replaceAll('>', '&gt;')
 }
 
+function formatInr(value: unknown) {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return '₹0.00'
+  return new Intl.NumberFormat('en-IN', {
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    style: 'currency',
+  }).format(num)
+}
+
+function buildRow(label: string, value: string, highlight = false) {
+  return `<tr>
+    <td style="padding:7px 0;color:#94a3b8;border-bottom:1px solid rgba(234,241,251,0.08);">${escapeHtml(label)}</td>
+    <td style="padding:7px 0;text-align:right;color:${highlight ? '#60a5fa' : '#eaf1fb'};font-weight:700;border-bottom:1px solid rgba(234,241,251,0.08);">${escapeHtml(value)}</td>
+  </tr>`
+}
+
 function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
   const name = escapeHtml(String(data.memberName || data.fullName || 'Member'))
   const plan = escapeHtml(String(data.plan || 'Membership'))
-  const amount = data.amount !== undefined ? `₹${Number(data.amount).toLocaleString('en-IN')}` : ''
+  const amount = data.amount !== undefined ? formatInr(data.amount) : ''
   const receipt = escapeHtml(String(data.receiptNumber || ''))
   const invoiceUrl = typeof data.invoiceUrl === 'string' && data.invoiceUrl.startsWith('http')
     ? data.invoiceUrl
@@ -28,19 +46,37 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
 
   let heading = 'GYM Management Update'
   let bodyLine = escapeHtml(String(data.message || 'Thank you for training with us.'))
+  let tableHtml = ''
   let ctaLabel = ''
   let ctaUrl = ''
 
   if (eventType === 'invoice') {
-    heading = `Payment Receipt ${receipt ? `· ${receipt}` : ''}`
-    bodyLine = `Hi ${name}, we received your payment of <strong>${amount}</strong> for the <strong>${plan}</strong> plan.`
+    heading = `Hi ${name},`
+    bodyLine = `Here&rsquo;s your invoice${receipt ? ` (Receipt ${receipt})` : ''},`
+    const rows = [
+      buildRow('Member ID', String(data.rollNumber || '—').replace(/^#/, '')),
+      buildRow('Plan Name', String(data.plan || 'Membership')),
+      data.duration ? buildRow('Duration', String(data.duration)) : '',
+      data.startDate ? buildRow('Start Date', String(data.startDate)) : '',
+      data.endDate ? buildRow('End Date', String(data.endDate)) : '',
+      buildRow('Amount Paid', formatInr(data.amountPaid ?? data.amount ?? 0), true),
+      data.planAmount !== undefined ? buildRow('Plan Amount', formatInr(data.planAmount)) : '',
+      data.pendingDue !== undefined ? buildRow('Total Pending Due', formatInr(data.pendingDue)) : '',
+    ].filter(Boolean).join('')
+    const linkBlock = invoiceUrl
+      ? `<div style="margin:0 0 18px;padding:12px 14px;border-radius:8px;background:#0c111b;border:1px solid rgba(59,130,246,0.28);">
+          <p style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#60a5fa;">PDF Invoice Link</p>
+          <a href="${invoiceUrl}" style="font-size:12px;color:#eaf1fb;word-break:break-all;text-decoration:underline;">${escapeHtml(invoiceUrl)}</a>
+        </div>`
+      : ''
+    tableHtml = `${linkBlock}<table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:13px;">${rows}</table>`
     if (invoiceUrl) {
-      ctaLabel = 'View / Download Invoice'
+      ctaLabel = 'Open / Print PDF Invoice'
       ctaUrl = invoiceUrl
     }
   } else if (eventType === 'welcome') {
     heading = 'Welcome to the Floor!'
-    bodyLine = `Hi ${name}, we received your request for the <strong>${plan}</strong> plan. Our team will confirm your membership shortly.`
+    bodyLine = `Hi ${name}, welcome to GYM Management! We received your request for the <strong>${plan}</strong> plan. Our team will confirm your membership shortly.`
   } else if (eventType === 'expiry_reminder') {
     heading = 'Membership Renewal Reminder'
     bodyLine = `Hi ${name}, your <strong>${plan}</strong> membership is ending soon. Renew online in one tap to keep your streak alive!`
@@ -56,7 +92,7 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
     bodyLine = `<strong>${name}</strong> paid <strong>${amount}</strong> for <strong>${plan}</strong>${receipt ? ` (Receipt: ${receipt})` : ''}.`
   } else if (eventType === 'test_email') {
     heading = 'Email Alerts Connected!'
-    bodyLine = 'Your GYM Management Resend Email automation is live and delivering in seconds. You will receive instant payment & join alerts here!'
+    bodyLine = 'Your GYM Management Resend Email automation is live and delivering in seconds. Welcome, 10-field Invoice, and daily 09:00 AM IST Expiry emails are all ready!'
   }
 
   return `
@@ -64,9 +100,10 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
     <div style="max-width:520px;margin:0 auto;border:1px solid rgba(59,130,246,0.35);border-radius:12px;background:#141d2e;padding:28px;">
       <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">GYM MANAGEMENT</p>
       <h1 style="margin:0 0 14px;font-size:24px;color:#eaf1fb;">${heading}</h1>
-      <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#cbd5e1;">${bodyLine}</p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#cbd5e1;">${bodyLine}</p>
+      ${tableHtml}
       ${ctaUrl ? `<a href="${ctaUrl}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#2563eb;color:#eaf1fb;text-decoration:none;font-size:13px;font-weight:700;">${ctaLabel}</a>` : ''}
-      <p style="margin:24px 0 0;font-size:11px;color:#64748b;">Train with intent · Automated email notification</p>
+      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">GYM MANAGEMENT</strong></p>
     </div>
   </div>`
 }
@@ -137,9 +174,9 @@ Deno.serve(async (request) => {
     const subject =
       String(payload.subject || '').trim() ||
       (eventType === 'invoice'
-        ? 'Your Gym Payment Receipt & Invoice'
+        ? `Your Gym Payment Receipt & Invoice${eventData.receiptNumber ? ` — ${eventData.receiptNumber}` : ''}`
         : eventType === 'welcome'
-          ? 'Welcome to GYM Management!'
+          ? `Welcome to GYM Management — ${String(eventData.plan || 'Membership')}`
           : eventType === 'expiry_reminder'
             ? 'Your Gym Membership Is Ending Soon'
             : eventType === 'owner_join_alert'

@@ -2,13 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bell, Check, CircleAlert, Copy, CreditCard, Mail, RefreshCw, Save, ShieldCheck, Webhook, X } from 'lucide-react'
 import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate } from '../lib/membership'
-import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import { validateRazorpaySettings, validateUpiSettings } from '../lib/upi'
-import {
-  buildGymInvoiceParams,
-  isWhatsAppSendSuccessful,
-  whatsappFunctionErrorMessage,
-} from '../lib/whatsapp'
+import { buildInvoiceEmailData } from '../lib/whatsapp'
 import '../Modules.css'
 import './SettingsPage.css'
 
@@ -17,16 +12,6 @@ const PENDING_REQUEST_COLUMNS =
 
 function errorText(error, fallback) {
   return error instanceof Error ? error.message : fallback
-}
-
-function isWhatsappFailure(data) {
-  return Boolean(
-    data?.error ||
-    data?.success === false ||
-    data?.status === 'failed' ||
-    data?.status === 'error' ||
-    data?.status === 'pending',
-  )
 }
 
 function getWebhookUrl() {
@@ -332,47 +317,75 @@ export default function SettingsPage({ supabase, userId }) {
 
       const member = data.member
       const payment = data.payment
-      const phone = normalizeWhatsAppApiPhone(member.phone_number)
-      if (!/^\d{8,15}$/.test(phone)) {
-        throw new Error(`Member ${member.roll_number} was enrolled, but the phone number is invalid for WhatsApp.`)
+      const recipientEmail = String(member.email || request.email || '').trim()
+
+      // Non-blocking owner alert email
+      supabase.functions.invoke('send-email-notification', {
+        body: {
+          eventType: 'owner_payment_alert',
+          data: {
+            memberName: member.full_name,
+            plan: member.membership_plan,
+            amount: Number(payment.amount),
+            receiptNumber: payment.receipt_number,
+          },
+        },
+      }).catch(() => {})
+
+      if (!recipientEmail) {
+        setReviewMessage(
+          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. (No email on file — invoice link is ready in Payments.)`,
+        )
+        return
       }
 
       try {
-        const invoice = {
-          member,
-          plan: { name: member.membership_plan },
-          amount_paid: Number(payment.amount),
-          plan_amount: Number(payment.amount),
-          pending_due: 0,
+        let invoicePayload = {
+          memberName: member.full_name,
+          rollNumber: String(member.roll_number),
+          plan: member.membership_plan,
+          amountPaid: Number(payment.amount),
+          planAmount: Number(payment.amount),
+          pendingDue: 0,
+          receiptNumber: payment.receipt_number,
+          invoiceUrl: `${window.location.origin}/invoice/${encodeURIComponent(member.id)}`,
         }
-        const { data: messageResult, error: messageError } = await supabase.functions.invoke(
-          'send-whatsapp',
+        const { data: invoice } = await supabase.rpc('get_public_invoice', {
+          p_member_id: member.id,
+        })
+        if (invoice?.member) {
+          invoicePayload = buildInvoiceEmailData(
+            invoice,
+            window.location.origin,
+            payment.receipt_number,
+          )
+        }
+        const { data: emailResult, error: emailError } = await supabase.functions.invoke(
+          'send-email-notification',
           {
             body: {
-              phone,
-              templateName: 'gym_invoice',
-              languageCode: 'en',
-              params: buildGymInvoiceParams(invoice, window.location.origin),
+              to: recipientEmail,
+              eventType: 'invoice',
+              data: invoicePayload,
             },
           },
         )
-        if (messageError) {
-          throw new Error(await whatsappFunctionErrorMessage(messageError))
+        if (emailError) {
+          throw new Error(emailError.message)
         }
-        if (isWhatsappFailure(messageResult) || !isWhatsAppSendSuccessful(messageResult)) {
-          throw new Error(
-            typeof messageResult?.message === 'string'
-              ? messageResult.message
-              : 'The WhatsApp function did not confirm the invoice message.',
+        if (emailResult?.skipped) {
+          setReviewMessage(
+            `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. Email skipped: ${emailResult.message || 'Configure RESEND_API_KEY.'}`,
           )
+          return
         }
         setReviewMessage(
-          `Membership #${member.roll_number} is active. Receipt ${payment.receipt_number} was recorded and the invoice was sent.`,
+          `Membership #${member.roll_number} is active. Receipt ${payment.receipt_number} was recorded and the 10-field invoice email was sent to ${recipientEmail}.`,
         )
       } catch (error) {
-        console.error('UPI membership was activated, but the WhatsApp invoice could not be confirmed:', error)
+        console.error('UPI membership was activated, but the invoice email could not be confirmed:', error)
         setReviewMessage(
-          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. WhatsApp invoice could not be confirmed.`,
+          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. Invoice email could not be confirmed.`,
         )
       }
     } catch (error) {

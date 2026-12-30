@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   buildGymWelcomeParams,
   buildGymInvoiceParams,
+  buildInvoiceEmailData,
   formatInvoiceCurrency,
   getInvoiceDurationDays,
   isWhatsAppSendSuccessful,
@@ -41,6 +42,35 @@ test('builds the approved ten-field gym invoice template parameters', () => {
   assert.equal(params[7], formatInvoiceCurrency(500))
   assert.equal(params[8], formatInvoiceCurrency(1000))
   assert.equal(params[9], formatInvoiceCurrency(500))
+})
+
+test('builds the structured ten-field invoice email payload', () => {
+  const emailData = buildInvoiceEmailData({
+    member: {
+      id: 'd6d8a204-a80e-433f-a3ec-511ce4df386b',
+      full_name: 'Asha Rao',
+      roll_number: '100',
+      membership_plan: 'Monthly',
+      membership_start_date: '2026-12-01',
+      membership_end_date: '2026-12-30',
+    },
+    plan: { name: 'Monthly' },
+    amount_paid: 500,
+    plan_amount: 1000,
+    pending_due: 500,
+  }, 'https://gym.example.com/', 'REC-001')
+
+  assert.equal(emailData.memberName, 'Asha Rao')
+  assert.equal(emailData.rollNumber, '100')
+  assert.equal(emailData.plan, 'Monthly')
+  assert.equal(emailData.duration, '30 Days')
+  assert.match(emailData.startDate, /1 Dec 2026/)
+  assert.match(emailData.endDate, /30 Dec 2026/)
+  assert.equal(emailData.amountPaid, 500)
+  assert.equal(emailData.planAmount, 1000)
+  assert.equal(emailData.pendingDue, 500)
+  assert.equal(emailData.receiptNumber, 'REC-001')
+  assert.equal(emailData.invoiceUrl, 'https://gym.example.com/invoice/d6d8a204-a80e-433f-a3ec-511ce4df386b')
 })
 
 test('calculates inclusive membership duration and rejects invalid dates', () => {

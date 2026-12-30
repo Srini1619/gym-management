@@ -108,6 +108,30 @@ export function buildGymInvoiceParams(invoice, origin) {
   ]
 }
 
+export function buildInvoiceEmailData(invoice, origin, receiptNumber = '') {
+  const member = invoice?.member
+  if (!member?.id || !member.roll_number || !member.full_name || !origin) {
+    throw new Error('Invoice details are incomplete.')
+  }
+
+  return {
+    memberName: member.full_name,
+    rollNumber: String(member.roll_number),
+    plan: invoice.plan?.name || member.membership_plan,
+    duration: `${getInvoiceDurationDays(
+      member.membership_start_date,
+      member.membership_end_date,
+    )} Days`,
+    startDate: formatInvoiceDate(member.membership_start_date),
+    endDate: formatInvoiceDate(member.membership_end_date),
+    amountPaid: Number(invoice.amount_paid ?? 0),
+    planAmount: Number(invoice.plan_amount ?? 0),
+    pendingDue: Number(invoice.pending_due ?? 0),
+    receiptNumber: String(receiptNumber ?? '').trim(),
+    invoiceUrl: `${origin.replace(/\/+$/, '')}/invoice/${encodeURIComponent(member.id)}`,
+  }
+}
+
 export function isWhatsAppSendSuccessful(data) {
   return Boolean(
     data &&

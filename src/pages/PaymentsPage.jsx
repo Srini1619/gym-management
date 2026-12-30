@@ -15,6 +15,7 @@ import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate, localDateISO } from '../lib/membership'
 import { PAYMENT_METHODS, paymentAmountError } from '../lib/payments'
 import { loadRazorpayCheckoutScript } from '../lib/upi'
+import { buildInvoiceEmailData } from '../lib/whatsapp'
 import '../Modules.css'
 import './PaymentsPage.css'
 
@@ -445,21 +446,46 @@ export default function PaymentsPage({ supabase }) {
       }).catch(() => {})
 
       let whatsappMessage = 'Payment recorded. Free invoice link is ready below.'
-      if (paymentTarget.email) {
+      let recipientEmail = String(paymentTarget.email ?? '').trim()
+      if (!recipientEmail) {
+        const { data: contactRow } = await supabase
+          .from('members')
+          .select('email')
+          .eq('id', savedPayment.member_id)
+          .maybeSingle()
+        recipientEmail = String(contactRow?.email ?? '').trim()
+      }
+      if (recipientEmail) {
+        let invoicePayload = {
+          memberName: savedPayment.member_name,
+          rollNumber: savedPayment.roll_number,
+          plan: savedPayment.membership_plan,
+          amountPaid: Number(savedPayment.amount),
+          receiptNumber: savedPayment.receipt_number,
+          invoiceUrl: `${window.location.origin}/invoice/${encodeURIComponent(savedPayment.member_id)}`,
+        }
+        try {
+          const { data: invoice } = await supabase.rpc('get_public_invoice', {
+            p_member_id: savedPayment.member_id,
+          })
+          if (invoice?.member) {
+            invoicePayload = buildInvoiceEmailData(
+              invoice,
+              window.location.origin,
+              savedPayment.receipt_number,
+            )
+          }
+        } catch {
+          // Fall back to the receipt snapshot if the RPC lookup fails
+        }
         supabase.functions.invoke('send-email-notification', {
           body: {
-            to: paymentTarget.email,
+            to: recipientEmail,
             eventType: 'invoice',
-            data: {
-              memberName: savedPayment.member_name,
-              plan: savedPayment.membership_plan,
-              amount: Number(savedPayment.amount),
-              receiptNumber: savedPayment.receipt_number,
-              invoiceUrl: `${window.location.origin}/invoice/${encodeURIComponent(savedPayment.member_id)}`,
-            },
+            data: invoicePayload,
           },
         }).catch(() => {})
-        whatsappMessage = 'Payment recorded & receipt email queued.'
+        whatsappMessage = `Payment recorded & full invoice email queued to ${recipientEmail}.`
       }
 
       setPaymentTarget(null)
