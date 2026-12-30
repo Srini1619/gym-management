@@ -4,7 +4,7 @@ import QRCode from 'qrcode'
 import { formatDate } from '../lib/membership'
 import './SmartGymSuite.css'
 
-export default function DigitalMemberCard({ member, stats, status }) {
+export default function DigitalMemberCard({ member, stats, status, photoUrl }) {
   const [qrUrl, setQrUrl] = useState('')
   const [tilt, setTilt] = useState({ x: 0, y: 0 })
 
@@ -63,8 +63,26 @@ export default function DigitalMemberCard({ member, stats, status }) {
 
         <div className="digital-id-body">
           <div className="digital-id-info">
-            <p className="digital-id-name">{member.full_name}</p>
-            <p className="digital-id-roll">ROLL #{member.roll_number}</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 6 }}>
+              {photoUrl && (
+                <img
+                  src={photoUrl}
+                  alt={member.full_name}
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: '999px',
+                    objectFit: 'cover',
+                    border: '2px solid #3B82F6',
+                    flex: '0 0 auto',
+                  }}
+                />
+              )}
+              <div style={{ minWidth: 0 }}>
+                <p className="digital-id-name">{member.full_name}</p>
+                <p className="digital-id-roll" style={{ marginBottom: 0 }}>ROLL #{member.roll_number}</p>
+              </div>
+            </div>
             <div className="digital-id-chips">
               <span className="digital-id-chip">
                 <Flame size={12} aria-hidden="true" />

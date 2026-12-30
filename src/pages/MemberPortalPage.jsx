@@ -9,6 +9,7 @@ import {
   LogOut,
   Receipt,
   RefreshCw,
+  Sparkles,
   UserRound,
   WalletCards,
   X,
@@ -17,6 +18,7 @@ import {
 import DigitalMemberCard from '../components/DigitalMemberCard'
 import InstallAppButton from '../components/InstallAppButton'
 import LiveCrowdMeter from '../components/LiveCrowdMeter'
+import MemberProfileSection from '../components/MemberProfileSection'
 import ProgressTracker from '../components/ProgressTracker'
 import RestTimer from '../components/RestTimer'
 import StreakLeaderboard from '../components/StreakLeaderboard'
@@ -46,8 +48,8 @@ import './PaymentsPage.css'
 import './MemberLogin.css'
 
 const MEMBER_COLUMNS =
-  'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status'
-const HISTORY_LIMIT = 50
+  'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status,photo_path'
+const HISTORY_LIMIT = 120
 
 function errorText(error, fallback) {
   return error instanceof Error ? error.message : fallback
@@ -246,6 +248,9 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
     : 0
   const hasRazorpay = Boolean(upiSettings?.razorpay_enabled && upiSettings?.razorpay_key_id)
   const attendanceStats = calculateAttendanceStats(attendance, today)
+  const photoUrl = member?.photo_path && supabase
+    ? supabase.storage.from('member-photos').getPublicUrl(member.photo_path).data?.publicUrl || ''
+    : ''
 
   useEffect(() => {
     if (!supabase || !member?.id) return undefined
@@ -517,9 +522,10 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
             <nav className="member-portal-tabs" aria-label="Member portal sections">
               {[
                 { id: 'pass', label: 'My Pass', icon: UserRound },
+                { id: 'profile', label: `Profile (${attendanceStats.points} pts)`, icon: Sparkles },
                 { id: 'attendance', label: 'Attendance', icon: CalendarDays },
                 { id: 'payments', label: balanceDue > 0 ? `Payments (${formatCurrency(balanceDue)})` : 'Payments', icon: WalletCards },
-                { id: 'fitness', label: 'Workout & Progress', icon: Activity },
+                { id: 'fitness', label: 'Workout', icon: Activity },
               ].map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -544,7 +550,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                     gap: 14,
                   }}
                 >
-                  <DigitalMemberCard member={member} stats={attendanceStats} status={status} />
+                  <DigitalMemberCard member={member} photoUrl={photoUrl} stats={attendanceStats} status={status} />
                   <article className={`panel member-portal-membership status-panel-${status}`}>
                     <div className="member-portal-membership-heading">
                       <div>
@@ -591,6 +597,21 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                   </article>
                 </section>
               </div>
+            )}
+
+            {activeTab === 'profile' && (
+              <MemberProfileSection
+                member={member}
+                onPhotoUpdated={(nextPath) => {
+                  setMember((current) => (current ? { ...current, photo_path: nextPath } : current))
+                }}
+                photoUrl={photoUrl}
+                stats={attendanceStats}
+                status={status}
+                supabase={supabase}
+                today={today}
+                userId={userId}
+              />
             )}
 
             {activeTab === 'attendance' && (

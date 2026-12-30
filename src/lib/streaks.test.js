@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { calculateAttendanceStats, getCrowdLevel, getStreakBadge } from './streaks.js'
+import { calculateAttendanceStats, getCrowdLevel, getMemberRank, getStreakBadge } from './streaks.js'
 
-test('calculates current and longest streaks accurately', () => {
+test('calculates current, longest streaks, monthly visits, and gym points', () => {
   const stats = calculateAttendanceStats(
     [
       { attendance_date: '2026-12-20', status: 'present' },
@@ -20,7 +20,22 @@ test('calculates current and longest streaks accurately', () => {
   assert.equal(stats.currentStreak, 3)
   assert.equal(stats.longestStreak, 5)
   assert.equal(stats.visits30d, 8)
+  assert.equal(stats.visitsThisMonth, 8)
+  assert.equal(stats.points, 80)
+  assert.equal(stats.rank.label, 'Rookie')
   assert.equal(stats.badge.label, 'Rising')
+})
+
+test('awards streak bonus points and upgrades member rank', () => {
+  const days = Array.from({ length: 10 }, (_, idx) => ({
+    attendance_date: `2026-12-${String(idx + 1).padStart(2, '0')}`,
+    status: 'present',
+  }))
+  const stats = calculateAttendanceStats(days, '2026-12-30')
+  assert.equal(stats.longestStreak, 10)
+  assert.equal(stats.points, 150) // 10*10 + 50 bonus
+  assert.equal(stats.rank.label, 'Regular')
+  assert.equal(getMemberRank(700).label, 'Iron Beast')
 })
 
 test('resets current streak when last visit was older than yesterday', () => {
