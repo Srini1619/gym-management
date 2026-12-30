@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { calculateAttendanceStats, getCrowdLevel, getStreakBadge } from './streaks.js'
+
+test('calculates current and longest streaks accurately', () => {
+  const stats = calculateAttendanceStats(
+    [
+      { attendance_date: '2026-12-20', status: 'present' },
+      { attendance_date: '2026-12-21', status: 'present' },
+      { attendance_date: '2026-12-22', status: 'present' },
+      { attendance_date: '2026-12-23', status: 'present' },
+      { attendance_date: '2026-12-24', status: 'present' },
+      { attendance_date: '2026-12-25', status: 'absent' },
+      { attendance_date: '2026-12-28', status: 'present' },
+      { attendance_date: '2026-12-29', status: 'present' },
+      { attendance_date: '2026-12-30', status: 'present' },
+    ],
+    '2026-12-30',
+  )
+  assert.equal(stats.currentStreak, 3)
+  assert.equal(stats.longestStreak, 5)
+  assert.equal(stats.visits30d, 8)
+  assert.equal(stats.badge.label, 'Rising')
+})
+
+test('resets current streak when last visit was older than yesterday', () => {
+  const stats = calculateAttendanceStats(
+    [{ attendance_date: '2026-12-27', status: 'present' }],
+    '2026-12-30',
+  )
+  assert.equal(stats.currentStreak, 0)
+  assert.equal(stats.longestStreak, 1)
+  assert.equal(getStreakBadge(14).label, 'Iron Regular')
+})
+
+test('classifies live gym floor crowd occupancy levels', () => {
+  assert.equal(getCrowdLevel(5, 40).label, 'Quiet Floor')
+  assert.equal(getCrowdLevel(16, 40).label, 'Moderate')
+  assert.equal(getCrowdLevel(28, 40).label, 'Peak Energy')
+  assert.equal(getCrowdLevel(38, 40).label, 'Full Floor')
+})

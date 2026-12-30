@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock3, RefreshCw, Search } from 'lucide-react'
+import { Clock3, Copy, RefreshCw, Search } from 'lucide-react'
 import {
   formatDate,
   getMembershipStatus,
@@ -48,6 +48,18 @@ export default function ExpiryManagementPage({ supabase, onRenew }) {
   const [hasMore, setHasMore] = useState(false)
   const [loadState, setLoadState] = useState(supabase ? 'loading' : 'unconfigured')
   const [loadError, setLoadError] = useState('')
+  const [copiedId, setCopiedId] = useState('')
+
+  async function copyRenewLink(member) {
+    const url = `${window.location.origin}/renew/${encodeURIComponent(member.id)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedId(member.id)
+      setTimeout(() => setCopiedId(''), 2000)
+    } catch {
+      window.prompt('Copy renewal link:', url)
+    }
+  }
 
   useEffect(() => {
     if (!supabase) {
@@ -206,15 +218,27 @@ export default function ExpiryManagementPage({ supabase, onRenew }) {
                     </span>
                   </td>
                   <td>
-                    <button
-                      className="secondary-button expiry-renew-button"
-                      disabled={loadState !== 'ready'}
-                      onClick={() => onRenew(member)}
-                      type="button"
-                    >
-                      <RefreshCw size={13} aria-hidden="true" />
-                      Renew
-                    </button>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        className="secondary-button expiry-renew-button"
+                        disabled={loadState !== 'ready'}
+                        onClick={() => onRenew(member)}
+                        type="button"
+                      >
+                        <RefreshCw size={13} aria-hidden="true" />
+                        Renew
+                      </button>
+                      <button
+                        className="secondary-button expiry-renew-button"
+                        disabled={loadState !== 'ready'}
+                        onClick={() => copyRenewLink(member)}
+                        title="Copy one-tap GPay/UPI renewal link for WhatsApp"
+                        type="button"
+                      >
+                        <Copy size={13} aria-hidden="true" />
+                        {copiedId === member.id ? 'Copied!' : 'WA Link'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

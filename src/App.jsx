@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   CalendarDays,
+  ClipboardCheck,
   Clock3,
   Dumbbell,
   FileSpreadsheet,
@@ -25,11 +26,13 @@ import MembershipPlansPage from './pages/MembershipPlansPage'
 import PaymentsPage from './pages/PaymentsPage'
 import ExpiryManagementPage from './pages/ExpiryManagementPage'
 import ExcelReportsPage from './pages/ExcelReportsPage'
+import FitnessPlansPage from './pages/FitnessPlansPage'
 import MemberInquiriesPage from './pages/MemberInquiriesPage'
 import MemberPortalPage from './pages/MemberPortalPage'
 import PublicWebsitePage from './pages/PublicWebsitePage'
 import PublicCheckInPage from './pages/PublicCheckInPage'
 import PublicInvoicePage from './pages/PublicInvoicePage'
+import PublicRenewalPage from './pages/PublicRenewalPage'
 import RegistrationQrPage from './pages/RegistrationQrPage'
 import SettingsPage from './pages/SettingsPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
@@ -51,6 +54,7 @@ const navigation = [
   { id: 'expiry', label: 'Expiry Management', icon: Clock3 },
   { id: 'whatsapp', label: 'WhatsApp Notifications', icon: MessageSquareText },
   { id: 'reports', label: 'Excel Reports', icon: FileSpreadsheet },
+  { id: 'fitness-plans', label: 'Workout & Diet', icon: ClipboardCheck },
   { id: 'portal', label: 'Member Portal', icon: UserRound },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ]
@@ -254,6 +258,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
               'expiry',
               'reports',
               'whatsapp',
+              'fitness-plans',
               'portal',
               'settings',
             ].includes(id)
@@ -376,6 +381,8 @@ function AppShell({ session, onSignOut, supabaseClient }) {
           />
         ) : activePage === 'whatsapp' ? (
           <WhatsAppNotificationsPage supabase={supabaseClient} userId={session?.user?.id} />
+        ) : activePage === 'fitness-plans' ? (
+          <FitnessPlansPage supabase={supabaseClient} userId={session?.user?.id} />
         ) : activePage === 'settings' ? (
           <SettingsPage supabase={supabaseClient} userId={session?.user?.id} />
         ) : activePage === 'portal' ? (
@@ -670,6 +677,9 @@ export default function App() {
   } else if (pathname === '/invoice' || pathname.startsWith('/invoice/')) {
     const invoiceId = pathname.match(/^\/invoice\/([^/]+)\/?$/)?.[1] ?? ''
     view = <PublicInvoicePage invoiceId={invoiceId} supabase={supabase} />
+  } else if (pathname === '/renew' || pathname.startsWith('/renew/')) {
+    const renewMemberId = pathname.match(/^\/renew\/([^/]+)\/?$/)?.[1] ?? ''
+    view = <PublicRenewalPage memberId={renewMemberId} supabase={supabase} />
   } else {
     const currentAdminStatus =
       adminCheck.userId === adminUserId ? adminCheck.status : 'checking'

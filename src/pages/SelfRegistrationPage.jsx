@@ -41,7 +41,10 @@ export default function SelfRegistrationPage({ supabase }) {
   const [plans, setPlans] = useState([])
   const [plansState, setPlansState] = useState(supabase ? 'loading' : 'unconfigured')
   const [plansError, setPlansError] = useState('')
-  const [preferredPlan, setPreferredPlan] = useState('')
+  const [preferredPlan, setPreferredPlan] = useState(() => {
+    const param = new URLSearchParams(window.location.search).get('plan')
+    return param ? param.trim() : ''
+  })
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('cash')

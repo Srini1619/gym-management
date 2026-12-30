@@ -71,7 +71,12 @@ Deno.serve(async (request) => {
       throw new HttpError(400, 'The request body must be a JSON object.')
     }
 
-    const orderType = payload.orderType === 'member_dues' ? 'member_dues' : 'join'
+    const orderType =
+      payload.orderType === 'member_dues'
+        ? 'member_dues'
+        : payload.orderType === 'renewal'
+          ? 'renewal'
+          : 'join'
     const serviceClient = getServiceClient()
 
     let orderInsert: Record<string, unknown>
@@ -134,6 +139,54 @@ Deno.serve(async (request) => {
         preferred_start_date: preferredStartDate,
         amount: amountRupees,
         message: message ? message.slice(0, 2000) : null,
+      }
+    } else if (orderType === 'renewal') {
+      const memberId = typeof payload.memberId === 'string' ? payload.memberId : ''
+      const planName = String(payload.planName ?? '').trim()
+      if (!UUID_PATTERN.test(memberId)) {
+        throw new HttpError(400, 'Invalid renewal link.')
+      }
+
+      const [{ data: member, error: memberError }, { data: plan, error: planError }] =
+        await Promise.all([
+          serviceClient
+            .from('members')
+            .select('id,roll_number,full_name,phone_number,email')
+            .eq('id', memberId)
+            .maybeSingle(),
+          serviceClient
+            .from('membership_plans')
+            .select('name,price,duration_months')
+            .eq('name', planName)
+            .maybeSingle(),
+        ])
+      if (memberError || !member) {
+        throw new HttpError(404, 'Member record could not be found.')
+      }
+      if (planError || !plan || Number(plan.price) <= 0) {
+        throw new HttpError(400, 'Choose a valid membership plan with a payable price.')
+      }
+
+      amountRupees = Number(plan.price)
+      customerName = member.full_name
+      customerEmail = member.email ?? ''
+      customerPhone = member.phone_number
+      receiptTag = `ren_${member.roll_number}_${Date.now()}`.slice(0, 40)
+      notes = {
+        order_type: 'renewal',
+        member_id: member.id,
+        plan: plan.name,
+      }
+
+      orderInsert = {
+        order_type: 'renewal',
+        member_id: member.id,
+        full_name: member.full_name,
+        phone_number: member.phone_number,
+        email: member.email || null,
+        preferred_plan: plan.name,
+        duration_months: plan.duration_months,
+        amount: amountRupees,
       }
     } else {
       const { user, isAdmin } = await getAuthenticatedUser(request)

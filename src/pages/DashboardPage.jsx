@@ -10,6 +10,8 @@ import {
   RefreshCw,
   UsersRound,
 } from 'lucide-react'
+import LiveCrowdMeter from '../components/LiveCrowdMeter'
+import StreakLeaderboard from '../components/StreakLeaderboard'
 import {
   formatCurrency,
   formatDate,
@@ -780,6 +782,19 @@ export default function DashboardPage({ onNavigate, supabase }) {
             <span><i className="status-dot expired-dot" />Expired</span>
           </div>
         </article>
+      </section>
+
+      <section
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gap: 14,
+          marginTop: 14,
+        }}
+        aria-label="Live gym floor and streak leaderboard"
+      >
+        <LiveCrowdMeter supabase={supabase} compact />
+        <StreakLeaderboard supabase={supabase} limit={5} />
       </section>
     </div>
   )

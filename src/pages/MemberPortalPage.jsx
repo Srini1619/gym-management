@@ -9,7 +9,12 @@ import {
   UserRound,
   Zap,
 } from 'lucide-react'
+import DigitalMemberCard from '../components/DigitalMemberCard'
+import LiveCrowdMeter from '../components/LiveCrowdMeter'
+import ProgressTracker from '../components/ProgressTracker'
+import StreakLeaderboard from '../components/StreakLeaderboard'
 import UpiQrCard from '../components/UpiQrCard'
+import { calculateAttendanceStats } from '../lib/streaks'
 import {
   formatCurrency,
   formatDate,
@@ -73,6 +78,8 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const [payBusy, setPayBusy] = useState(false)
   const [payMessage, setPayMessage] = useState('')
   const [payError, setPayError] = useState('')
+  const [fitnessPlan, setFitnessPlan] = useState(null)
+  const [completedExercises, setCompletedExercises] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -240,6 +247,57 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
       : Math.max(Number(member.membership_fees) - totalPaidCurrentPlan, 0)
     : 0
   const hasRazorpay = Boolean(upiSettings?.razorpay_enabled && upiSettings?.razorpay_key_id)
+  const attendanceStats = calculateAttendanceStats(attendance, today)
+
+  useEffect(() => {
+    if (!supabase || !member?.id) return undefined
+    let cancelled = false
+    Promise.all([
+      supabase
+        .from('member_fitness_plans')
+        .select('goal,split_name,workout_days,diet_notes,coach_tip')
+        .eq('member_id', member.id)
+        .maybeSingle(),
+      supabase
+        .from('member_workout_logs')
+        .select('completed_keys')
+        .eq('member_id', member.id)
+        .eq('log_date', today)
+        .maybeSingle(),
+    ])
+      .then(([planRes, logRes]) => {
+        if (cancelled) return
+        if (!planRes.error && planRes.data) {
+          setFitnessPlan(planRes.data)
+        }
+        if (!logRes.error && Array.isArray(logRes.data?.completed_keys)) {
+          setCompletedExercises(logRes.data.completed_keys)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [supabase, member?.id, today])
+
+  async function toggleExercise(key) {
+    if (!supabase || !member?.id) return
+    const next = completedExercises.includes(key)
+      ? completedExercises.filter((item) => item !== key)
+      : [...completedExercises, key]
+    setCompletedExercises(next)
+    await supabase
+      .from('member_workout_logs')
+      .upsert(
+        {
+          member_id: member.id,
+          log_date: today,
+          completed_keys: next,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'member_id,log_date' },
+      )
+  }
 
   async function payDueWithRazorpay() {
     if (!supabase || !member || balanceDue <= 0) {
@@ -341,6 +399,19 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
         {member && (
           <>
+            <section
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                gap: 14,
+                marginBottom: 14,
+              }}
+              aria-label="Digital member pass and live gym crowd"
+            >
+              <DigitalMemberCard member={member} stats={attendanceStats} status={status} />
+              <LiveCrowdMeter supabase={supabase} />
+            </section>
+
             <section className="member-portal-overview" aria-label="Member and membership details">
               <article className="panel member-portal-profile">
                 <div className="member-portal-identity">
@@ -449,6 +520,77 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                 </div>
               </section>
             )}
+
+            {fitnessPlan && Array.isArray(fitnessPlan.workout_days) && fitnessPlan.workout_days.length > 0 && (() => {
+              const items = fitnessPlan.workout_days
+              const doneCount = items.filter((item) => completedExercises.includes(item)).length
+              const pct = Math.round((doneCount / items.length) * 100)
+              const circ = 2 * Math.PI * 26
+              const offset = circ - (pct / 100) * circ
+              return (
+                <section className="panel" aria-labelledby="workout-heading" style={{ display: 'grid', gap: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <div>
+                      <p className="panel-kicker">{fitnessPlan.goal} · {fitnessPlan.split_name}</p>
+                      <h2 id="workout-heading" style={{ margin: 0 }}>Today&apos;s Workout Checklist</h2>
+                    </div>
+                    <div className="fitness-progress-ring" aria-label={`${pct}% completed`}>
+                      <svg viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(234 241 251 / 10%)" strokeWidth="6" />
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="#22C55E"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={circ}
+                          strokeDashoffset={offset}
+                          style={{ transition: 'stroke-dashoffset 320ms ease' }}
+                        />
+                      </svg>
+                      <span>{pct}%</span>
+                    </div>
+                  </div>
+                  <div className="fitness-checklist">
+                    {items.map((item) => {
+                      const done = completedExercises.includes(item)
+                      return (
+                        <label className={`fitness-check-item${done ? ' is-done' : ''}`} key={item}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <input
+                              checked={done}
+                              onChange={() => toggleExercise(item)}
+                              type="checkbox"
+                            />
+                            <span style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--color-secondary)' : 'var(--color-cream)', fontSize: 12 }}>
+                              {item}
+                            </span>
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                  {fitnessPlan.diet_notes && (
+                    <div className="data-notice" style={{ margin: 0 }}>
+                      <strong>Diet & Nutrition</strong>
+                      <span>{fitnessPlan.diet_notes}</span>
+                    </div>
+                  )}
+                  {fitnessPlan.coach_tip && (
+                    <p className="welcome-subtitle" style={{ margin: 0 }}>
+                      Coach tip: {fitnessPlan.coach_tip}
+                    </p>
+                  )}
+                </section>
+              )
+            })()}
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+              <ProgressTracker supabase={supabase} memberId={member.id} />
+              <StreakLeaderboard supabase={supabase} limit={6} />
+            </div>
 
             <form className="panel member-portal-security" onSubmit={updatePassword}>
               <div>

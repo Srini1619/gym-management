@@ -14,6 +14,8 @@ import {
   UsersRound,
   X,
 } from 'lucide-react'
+import LiveCrowdMeter from '../components/LiveCrowdMeter'
+import PlanRecommender from '../components/PlanRecommender'
 import { formatCurrency } from '../lib/membership'
 import { validateInquiry } from '../lib/inquiries'
 import './PublicWebsite.css'
@@ -416,6 +418,10 @@ export default function PublicWebsitePage({ supabase }) {
           </div>
         </section>
 
+        <section className="public-section public-reveal" style={{ paddingTop: 28, paddingBottom: 12 }}>
+          <LiveCrowdMeter supabase={supabase} />
+        </section>
+
         <section className="public-about public-section public-reveal" id="about">
           <div className="public-section-label">
             <span>01</span>
@@ -446,6 +452,8 @@ export default function PublicWebsitePage({ supabase }) {
             <p><Sparkles size={16} aria-hidden="true" />Progress looks different on everyone. Your training should too.</p>
           </div>
         </section>
+
+        <PlanRecommender plans={plans} />
 
         <section className="public-plans public-section public-reveal" id="plans">
           <div className="public-section-label">
