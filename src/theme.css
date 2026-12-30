@@ -422,11 +422,6 @@ html {
   color: var(--color-primary-hover);
 }
 
-.public-site .public-nav .public-login-link:last-child {
-  border-color: rgb(230 57 70 / 45%);
-  color: var(--color-primary-hover);
-}
-
 .public-site .public-menu-toggle {
   border-color: var(--color-rule);
   color: var(--color-primary-hover);
@@ -525,6 +520,20 @@ html {
 
 .public-site .public-button-gold:hover::after {
   animation: button-shimmer 650ms ease-out;
+}
+
+.public-site .public-nav > a.public-button-gold {
+  color: var(--color-cream);
+  font-weight: 750;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.public-site .public-nav > a.public-button-gold:hover {
+  color: var(--color-cream);
 }
 
 .public-site .public-button-outline {

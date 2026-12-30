@@ -86,12 +86,6 @@
   color: var(--color-cream);
 }
 
-.public-nav .public-login-link:last-child {
-  padding: 9px 12px;
-  border: 1px solid #6d5b35;
-  color: var(--color-gold);
-}
-
 .public-nav-divider {
   width: 1px;
   height: 24px;
@@ -1031,8 +1025,9 @@
     padding: 12px 6px;
   }
 
-  .public-nav .public-login-link:last-child {
-    padding: 11px 9px;
+  .public-nav > a.public-button-gold {
+    justify-self: start;
+    padding: 0 16px;
   }
 
   .public-nav-divider {

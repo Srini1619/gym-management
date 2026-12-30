@@ -337,10 +337,9 @@ export default function PublicWebsitePage({ supabase }) {
           <a href="#plans" onClick={closeMenu}>Plans</a>
           <a href="#facilities" onClick={closeMenu}>Facilities</a>
           <a href="#contact" onClick={closeMenu}>Contact</a>
-          <a href="/join" onClick={closeMenu}>Join</a>
           <span className="public-nav-divider" />
           <a className="public-login-link" href="/login?mode=admin">Admin login</a>
-          <a className="public-login-link" href="/login?mode=member">Member login</a>
+          <a className="public-button public-button-gold" href="/join" onClick={closeMenu}>Join now</a>
         </nav>
       </header>
 
