@@ -5,6 +5,7 @@ import {
   Clock3,
   Dumbbell,
   KeyRound,
+  LogIn,
   LogOut,
   Receipt,
   RefreshCw,
@@ -92,6 +93,9 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const [payBusy, setPayBusy] = useState(false)
   const [payMessage, setPayMessage] = useState('')
   const [payError, setPayError] = useState('')
+  const [punchBusy, setPunchBusy] = useState(false)
+  const [punchMessage, setPunchMessage] = useState('')
+  const [punchError, setPunchError] = useState('')
   const [fitnessPlan, setFitnessPlan] = useState(null)
   const [selectedPplDay, setSelectedPplDay] = useState(null)
   const [completedExercises, setCompletedExercises] = useState([])
@@ -341,6 +345,116 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
   const status = member ? getMembershipStatus(member, today) : null
   const remainingDays = member ? daysUntil(member.membership_end_date, today) : 0
+  const todayRecord = attendance.find((record) => record.attendance_date === today) || null
+  const todayPunchStatus = todayRecord ? getAttendancePunchStatus(todayRecord) : null
+
+  async function handlePortalPunch() {
+    if (!supabase || !member?.roll_number) return
+    setPunchBusy(true)
+    setPunchError('')
+    setPunchMessage('')
+    try {
+      const { data, error } = await supabase.rpc('public_attendance_check_in', {
+        p_identifier: String(member.roll_number),
+      })
+      if (error) {
+        throw new Error(error.message)
+      }
+      const action = data?.action || data?.status
+      if (action === 'punched_in') {
+        setPunchMessage(`Punched in at ${formatAttendanceTime(data.check_in_at)}! Have a great workout.`)
+      } else if (action === 'punched_out') {
+        setPunchMessage(
+          `Punched out at ${formatAttendanceTime(data.check_out_at)} · Workout: ${formatDurationMinutes(data.duration_minutes)}.`,
+        )
+      } else if (action === 'already_punched_out') {
+        setPunchMessage('Today’s check-in and check-out are already completed.')
+      } else if (action === 'membership_expired') {
+        setPunchError('Your membership has expired. Renew in the Payments tab to mark attendance.')
+      } else if (action === 'membership_not_started') {
+        setPunchError('Your membership has not started yet.')
+      } else if (action === 'rate_limited') {
+        setPunchError('Too many check-in attempts. Please wait a few minutes and try again.')
+      } else if (action === 'already_marked') {
+        setPunchMessage('Today’s attendance has already been marked.')
+      } else {
+        setPunchError('Attendance could not be recorded. Please try again or use the gym QR desk.')
+      }
+      reloadPortal()
+    } catch (err) {
+      setPunchError(errorText(err, 'Could not mark attendance.'))
+    } finally {
+      setPunchBusy(false)
+    }
+  }
+
+  function renderPunchCard() {
+    const canPunch = status === 'active' || status === 'expiring-soon'
+    const isPunchedIn = todayPunchStatus === 'punched-in'
+    const isDone = todayPunchStatus === 'punched-out'
+
+    return (
+      <section
+        className="panel"
+        aria-label="Daily attendance punch"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 14,
+          flexWrap: 'wrap',
+          borderColor: isPunchedIn ? 'rgb(34 197 94 / 45%)' : 'rgb(59 130 246 / 38%)',
+          background: isPunchedIn
+            ? 'linear-gradient(135deg, rgb(34 197 94 / 10%), transparent 60%), var(--color-panel)'
+            : 'linear-gradient(135deg, rgb(37 99 235 / 12%), transparent 60%), var(--color-panel)',
+        }}
+      >
+        <div style={{ display: 'grid', gap: 4, minWidth: 200 }}>
+          <p className="panel-kicker" style={{ margin: 0 }}>
+            Today&apos;s Attendance · {formatDate(today)}
+          </p>
+          <h2 style={{ margin: 0, fontSize: 16 }}>
+            {isDone
+              ? 'Workout Completed Today'
+              : isPunchedIn
+                ? `Currently Punched In · ${formatAttendanceTime(todayRecord?.check_in_at)}`
+                : 'Ready to train? Punch in!'}
+          </h2>
+          {isDone && (
+            <small style={{ color: 'var(--color-secondary)', fontSize: 10 }}>
+              In: {formatAttendanceTime(todayRecord?.check_in_at)} · Out: {formatAttendanceTime(todayRecord?.check_out_at)} ·{' '}
+              {formatDurationMinutes(getAttendanceDurationMinutes(todayRecord?.check_in_at, todayRecord?.check_out_at))}
+            </small>
+          )}
+          {punchMessage && (
+            <small style={{ color: '#86efac', fontSize: 10, fontWeight: 600 }} role="status">{punchMessage}</small>
+          )}
+          {punchError && (
+            <small style={{ color: '#fda4af', fontSize: 10, fontWeight: 600 }} role="alert">{punchError}</small>
+          )}
+        </div>
+
+        {isDone ? (
+          <span className="smart-live-pill tone-quiet">Completed Today</span>
+        ) : (
+          <button
+            className={isPunchedIn ? 'secondary-button' : 'primary-button'}
+            disabled={punchBusy || !canPunch}
+            onClick={handlePortalPunch}
+            type="button"
+            style={{ minHeight: 42, padding: '0 18px' }}
+          >
+            {isPunchedIn ? <LogOut size={15} aria-hidden="true" /> : <LogIn size={15} aria-hidden="true" />}
+            {punchBusy
+              ? 'Marking…'
+              : isPunchedIn
+                ? 'Punch Out'
+                : 'Punch In Now'}
+          </button>
+        )}
+      </section>
+    )
+  }
 
   return (
     <div className="member-portal-shell">
@@ -422,6 +536,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
             {activeTab === 'pass' && (
               <div style={{ display: 'grid', gap: 14 }}>
+                {renderPunchCard()}
                 <section
                   style={{
                     display: 'grid',
@@ -480,6 +595,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
             {activeTab === 'attendance' && (
               <div style={{ display: 'grid', gap: 14 }}>
+                {renderPunchCard()}
                 <LiveCrowdMeter supabase={supabase} compact />
                 <article className="panel member-history-panel">
                   <div className="member-history-heading">
