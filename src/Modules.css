@@ -1340,7 +1340,7 @@
 }
 
 .payment-report-total strong {
-  color: #e1c77f;
+  color: #60a5fa;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 19px;
   font-weight: 600;
@@ -1381,7 +1381,7 @@
 }
 
 .payment-dialog-balance strong {
-  color: #e1c77f;
+  color: #60a5fa;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 15px;
 }
@@ -1422,7 +1422,7 @@
 }
 
 .receipt-lines .receipt-total > strong {
-  color: #e1c77f;
+  color: #60a5fa;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 22px;
 }
@@ -1993,7 +1993,7 @@
 
 .auth-mode-switch button.is-selected {
   border-color: #4d4229;
-  color: #e1c77f;
+  color: #60a5fa;
   background: #211e14;
 }
 

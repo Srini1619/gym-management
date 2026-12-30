@@ -276,7 +276,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           email: member.email || '',
           contact: member.phone_number,
         },
-        theme: { color: '#E63946' },
+        theme: { color: '#2563EB' },
         handler() {
           setPayMessage('Payment received! Your GPay / UPI receipt will auto-update in a moment.')
           setTimeout(reloadPortal, 2500)

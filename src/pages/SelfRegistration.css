@@ -2,7 +2,7 @@
   min-height: 100vh;
   color: var(--color-cream);
   background:
-    radial-gradient(ellipse at 12% 28%, rgb(230 57 70 / 8%), transparent 31%),
+    radial-gradient(ellipse at 12% 28%, rgb(37 99 235 / 8%), transparent 31%),
     var(--color-canvas);
 }
 
@@ -110,9 +110,9 @@
   border: 1px solid var(--color-rule);
   color: var(--color-primary-hover);
   background:
-    linear-gradient(135deg, rgb(230 57 70 / 8%), transparent 65%),
-    repeating-linear-gradient(0deg, transparent, transparent 23px, rgb(241 245 249 / 5%) 24px),
-    repeating-linear-gradient(90deg, transparent, transparent 23px, rgb(241 245 249 / 5%) 24px),
+    linear-gradient(135deg, rgb(37 99 235 / 8%), transparent 65%),
+    repeating-linear-gradient(0deg, transparent, transparent 23px, rgb(234 241 251 / 5%) 24px),
+    repeating-linear-gradient(90deg, transparent, transparent 23px, rgb(234 241 251 / 5%) 24px),
     var(--color-panel);
 }
 
@@ -210,7 +210,7 @@
 .join-field select:focus,
 .join-field textarea:focus {
   border-color: var(--color-primary);
-  outline: 2px solid rgb(230 57 70 / 24%);
+  outline: 2px solid rgb(37 99 235 / 24%);
   outline-offset: 1px;
 }
 
@@ -262,7 +262,7 @@
 .join-payment-option.is-selected {
   border-color: var(--color-primary);
   color: var(--color-cream);
-  background: rgb(230 57 70 / 8%);
+  background: rgb(37 99 235 / 8%);
 }
 
 .join-payment-option input {
@@ -486,10 +486,10 @@
 .join-form-message {
   margin: 0;
   padding: 10px 12px;
-  border: 1px solid rgb(230 57 70 / 32%);
+  border: 1px solid rgb(37 99 235 / 32%);
   border-left: 2px solid var(--color-primary);
-  color: #ffc4c9;
-  background: rgb(230 57 70 / 8%);
+  color: #bfdbfe;
+  background: rgb(37 99 235 / 8%);
   font-size: 9px;
   line-height: 1.6;
 }
@@ -510,9 +510,9 @@
 }
 
 .join-confirm-icon-pending {
-  border-color: rgb(230 57 70 / 35%);
+  border-color: rgb(37 99 235 / 35%);
   color: var(--color-primary-hover);
-  background: rgb(230 57 70 / 10%);
+  background: rgb(37 99 235 / 10%);
 }
 
 .join-confirmation h2 {
@@ -524,8 +524,8 @@
   display: grid;
   gap: 7px;
   padding: 13px 14px;
-  border: 1px solid rgb(230 57 70 / 35%);
-  background: rgb(230 57 70 / 8%);
+  border: 1px solid rgb(37 99 235 / 35%);
+  background: rgb(37 99 235 / 8%);
 }
 
 .join-reference span,
@@ -600,9 +600,9 @@
 
 .join-whatsapp-failed,
 .join-whatsapp-unavailable {
-  border-color: rgb(230 57 70 / 32%);
-  color: #ffc4c9;
-  background: rgb(230 57 70 / 8%);
+  border-color: rgb(37 99 235 / 32%);
+  color: #bfdbfe;
+  background: rgb(37 99 235 / 8%);
 }
 
 .join-whatsapp-failed svg,
