@@ -36,6 +36,70 @@ export function whatsappTemplateLabel(templateKey) {
     ?? templateKey
 }
 
+export function formatInvoiceDate(value) {
+  if (!value) {
+    return '—'
+  }
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) {
+    throw new Error('Invoice dates must be valid calendar dates.')
+  }
+  return new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date)
+}
+
+export function formatInvoiceCurrency(value) {
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) {
+    throw new Error('Invoice amounts must be valid numbers.')
+  }
+  return new Intl.NumberFormat('en-IN', {
+    currency: 'INR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    style: 'currency',
+  }).format(amount)
+}
+
+export function getInvoiceDurationDays(startDate, endDate) {
+  const start = Date.parse(`${String(startDate ?? '').slice(0, 10)}T00:00:00Z`)
+  const end = Date.parse(`${String(endDate ?? '').slice(0, 10)}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    throw new Error('Invoice membership dates are invalid.')
+  }
+  return Math.floor((end - start) / 86_400_000) + 1
+}
+
+export function buildGymInvoiceParams(invoice, origin) {
+  const member = invoice?.member
+  if (!member?.id || !member.roll_number || !member.full_name || !origin) {
+    throw new Error('Invoice details are incomplete.')
+  }
+
+  const invoiceUrl = `${origin.replace(/\/+$/, '')}/invoice/${encodeURIComponent(member.id)}`
+  const duration = `${getInvoiceDurationDays(
+    member.membership_start_date,
+    member.membership_end_date,
+  )} days`
+
+  return [
+    member.full_name,
+    invoiceUrl,
+    `#${member.roll_number}`,
+    invoice.plan?.name || member.membership_plan,
+    duration,
+    formatInvoiceDate(member.membership_start_date),
+    formatInvoiceDate(member.membership_end_date),
+    formatInvoiceCurrency(invoice.amount_paid),
+    formatInvoiceCurrency(invoice.plan_amount),
+    formatInvoiceCurrency(invoice.pending_due),
+  ]
+}
+
 export function isWhatsAppSendSuccessful(data) {
   return Boolean(
     data &&

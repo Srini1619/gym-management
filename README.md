@@ -56,8 +56,9 @@ before using the dashboard or member actions:
    `supabase/migrations/20261230000006_attendance_punch_in_out.sql` to add
    punch-in/out timestamps. Then run
    `supabase/migrations/20261230000007_numeric_member_roll_numbers.sql` to
-   assign simple numeric roll numbers to new members. Apply all nine migrations
-   in timestamp order.
+   assign simple numeric roll numbers to new members. Then run
+   `supabase/migrations/20261230000008_public_invoice.sql` to enable the
+   read-only public invoice RPC. Apply all ten migrations in timestamp order.
 5. In **Authentication → Users**, create an administrator account. Then run
    this in the SQL Editor, replacing the email with that account's email:
 
@@ -177,10 +178,12 @@ supabase secrets set `
 
 Never put WhatsApp credentials, the Supabase service-role key, or other
 privileged secrets in `.env.local`, a `VITE_` variable, or frontend code. The
-Admin WhatsApp page, member approval flow, and `/join` all invoke the separately
-deployed `send-whatsapp` function with a digits-only phone, `hello_world`, and
-`en_US`. This checkout does not include that function's source, so it cannot be
-deployed with the commands above. The legacy
+Admin WhatsApp page, member approval flow, and payment recording flow invoke
+the separately deployed `send-whatsapp` function with a digits-only phone,
+`gym_invoice`, `en`, and ten invoice parameters. `/join` continues to send its
+`hello_world` registration confirmation because it creates an inquiry, not a
+member invoice. This checkout does not include the deployed function's source.
+The legacy
 `send-whatsapp-notification` and `send-registration-confirmation` functions
 remain in the repository but are no longer invoked by the frontend.
 Automatic scheduled expiry reminders are not configured by this implementation.
@@ -206,7 +209,7 @@ write to `members`. After saving a consented inquiry, the form invokes
 the browser console and do not prevent the registration confirmation. Admins
 can review requests under **Inquiries**.
 **Approve & enroll** uses the existing member form, then requests the
-`hello_world` WhatsApp template after the member and approval are saved.
+`gym_invoice` WhatsApp template after the member and approval are saved.
 
 This checkout does not contain a `send-whatsapp` Edge Function source directory.
 Deploy that function from its source project before expecting WhatsApp messages
@@ -219,6 +222,14 @@ response body or Supabase function logs; a Meta authentication error commonly
 means `WHATSAPP_TOKEN` is missing, expired, or lacks WhatsApp messaging access.
 Never place the token, service-role key, or other privileged secrets in
 `.env.local`, a `VITE_` variable, or frontend code.
+
+Public invoice links use `/invoice/<member-UUID>`. Run
+`supabase/migrations/20261230000008_public_invoice.sql` in the Supabase SQL
+Editor after the numeric roll-number migration. Its `get_public_invoice` RPC
+returns one member's invoice fields and recent payments only; anonymous users
+do not receive direct read access to the members, plans, or payments tables.
+Treat the UUID URL as a shareable bearer link. The invoice page's **Download
+PDF** button opens the browser print dialog.
 
 In **Admin → Registration QR**, save the deployed HTTPS site origin before
 printing a production poster. The QR points to that origin plus `/join`; local

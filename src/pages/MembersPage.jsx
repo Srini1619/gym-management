@@ -10,6 +10,7 @@ import {
 } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import {
+  buildGymInvoiceParams,
   isWhatsAppSendSuccessful,
   whatsappFunctionErrorMessage,
 } from '../lib/whatsapp'
@@ -245,11 +246,22 @@ function MemberForm({
           if (!/^\d{8,15}$/.test(phone)) {
             throw new Error('The member phone number must include a valid country code.')
           }
+          const { data: invoice, error: invoiceError } = await supabase.rpc(
+            'get_public_invoice',
+            { p_member_id: result.data.id },
+          )
+          if (invoiceError) {
+            throw new Error(invoiceError.message)
+          }
+          if (!invoice?.member) {
+            throw new Error('Invoice details could not be loaded for the new member.')
+          }
           const { data, error: notificationError } = await supabase.functions.invoke('send-whatsapp', {
             body: {
               phone,
-              templateName: 'hello_world',
-              languageCode: 'en_US',
+              templateName: 'gym_invoice',
+              languageCode: 'en',
+              params: buildGymInvoiceParams(invoice, window.location.origin),
             },
           })
           if (notificationError) {

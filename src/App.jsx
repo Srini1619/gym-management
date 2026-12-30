@@ -29,6 +29,7 @@ import MemberInquiriesPage from './pages/MemberInquiriesPage'
 import MemberPortalPage from './pages/MemberPortalPage'
 import PublicWebsitePage from './pages/PublicWebsitePage'
 import PublicCheckInPage from './pages/PublicCheckInPage'
+import PublicInvoicePage from './pages/PublicInvoicePage'
 import RegistrationQrPage from './pages/RegistrationQrPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
@@ -566,6 +567,10 @@ export default function App() {
   }
   if (pathname === '/check-in') {
     return <PublicCheckInPage supabase={supabase} />
+  }
+  if (pathname === '/invoice' || pathname.startsWith('/invoice/')) {
+    const invoiceId = pathname.match(/^\/invoice\/([^/]+)\/?$/)?.[1] ?? ''
+    return <PublicInvoicePage invoiceId={invoiceId} supabase={supabase} />
   }
 
   const currentAdminStatus =

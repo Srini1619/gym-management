@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MessageSquareText, Send, ShieldCheck } from 'lucide-react'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import {
+  buildGymInvoiceParams,
   WHATSAPP_TEMPLATES,
   isWhatsAppSendSuccessful,
   whatsappFunctionErrorMessage,
@@ -226,11 +227,22 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
       if (!/^\d{8,15}$/.test(formattedPhone)) {
         throw new Error('The member phone number must include a valid country code.')
       }
+      const { data: invoice, error: invoiceError } = await supabase.rpc(
+        'get_public_invoice',
+        { p_member_id: selectedMember.id },
+      )
+      if (invoiceError) {
+        throw new Error(invoiceError.message)
+      }
+      if (!invoice?.member) {
+        throw new Error('Invoice details could not be loaded for this member.')
+      }
       const { data, error } = await supabase.functions.invoke('send-whatsapp', {
         body: {
           phone: formattedPhone,
-          templateName: 'hello_world',
-          languageCode: 'en_US',
+          templateName: 'gym_invoice',
+          languageCode: 'en',
+          params: buildGymInvoiceParams(invoice, window.location.origin),
         },
       })
       if (error) {
@@ -373,11 +385,11 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
             <Send size={16} aria-hidden="true" />
           </div>
           <p className="whatsapp-send-copy">
-            Choose a member. This deployed function sends the fixed hello_world template in en_US; saved message templates do not change the outgoing message.
+            Choose a member to send the gym_invoice template with their current plan, balance, and printable invoice link.
           </p>
           {hasUnsavedTemplates && (
             <p className="whatsapp-unsaved-note" role="status">
-              Unsaved template edits do not affect hello_world messages.
+              Saved message templates do not change the approved gym_invoice template.
             </p>
           )}
           {memberError && (
@@ -496,11 +508,11 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
             <div className="dialog-heading">
               <div>
                 <p className="panel-kicker">Confirm WhatsApp action</p>
-                <h2 id="whatsapp-confirm-heading">hello_world · en_US</h2>
+                <h2 id="whatsapp-confirm-heading">gym_invoice · en</h2>
               </div>
             </div>
             <p className="whatsapp-confirm-copy">
-              This will send the hello_world template to {selectedMember.full_name} at {selectedMember.phone_number}. The deployed Edge Function determines whether the message is sent or remains pending.
+              This will send the gym_invoice template to {selectedMember.full_name} at {selectedMember.phone_number}, including a public link to their printable invoice.
             </p>
             <div className="dialog-actions">
               <button

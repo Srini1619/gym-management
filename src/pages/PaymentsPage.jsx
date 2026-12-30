@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { CalendarDays, CreditCard, Receipt, Search, WalletCards, X } from 'lucide-react'
 import { formatCurrency, formatDate, localDateISO } from '../lib/membership'
 import { PAYMENT_METHODS, paymentAmountError } from '../lib/payments'
+import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
+import {
+  buildGymInvoiceParams,
+  isWhatsAppSendSuccessful,
+  whatsappFunctionErrorMessage,
+} from '../lib/whatsapp'
 import '../Modules.css'
 
 const PAGE_SIZE = 50
@@ -257,8 +263,60 @@ export default function PaymentsPage({ supabase }) {
         throw new Error('The database did not return the saved payment receipt.')
       }
 
+      let whatsappMessage = ''
+      let whatsappError = false
+      try {
+        const phone = normalizeWhatsAppApiPhone(paymentTarget.phone_number)
+        if (!/^\d{8,15}$/.test(phone)) {
+          throw new Error('The member phone number must include a valid country code.')
+        }
+        const { data: invoice, error: invoiceError } = await supabase.rpc(
+          'get_public_invoice',
+          { p_member_id: savedPayment.member_id },
+        )
+        if (invoiceError) {
+          throw new Error(invoiceError.message)
+        }
+        if (!invoice?.member) {
+          throw new Error('Invoice details could not be loaded for this member.')
+        }
+        const { data: messageResult, error: messageError } = await supabase.functions.invoke(
+          'send-whatsapp',
+          {
+            body: {
+              phone,
+              templateName: 'gym_invoice',
+              languageCode: 'en',
+              params: buildGymInvoiceParams(invoice, window.location.origin),
+            },
+          },
+        )
+        if (messageError) {
+          throw new Error(await whatsappFunctionErrorMessage(messageError))
+        }
+        if (isWhatsAppSendSuccessful(messageResult)) {
+          whatsappMessage = 'Invoice sent to the member on WhatsApp.'
+        } else if (messageResult?.status === 'pending') {
+          whatsappMessage = messageResult.message || 'The invoice WhatsApp message remains pending.'
+        } else {
+          throw new Error(
+            messageResult?.message || 'The WhatsApp function did not confirm the invoice message.',
+          )
+        }
+      } catch (notificationError) {
+        whatsappError = true
+        whatsappMessage = `Payment recorded, but the invoice WhatsApp message could not be sent: ${errorText(
+          notificationError,
+          'Unknown notification error.',
+        )}`
+      }
+
       setPaymentTarget(null)
-      setReceipt(receiptFromPayment(savedPayment))
+      setReceipt({
+        ...receiptFromPayment(savedPayment),
+        whatsappMessage,
+        whatsappError,
+      })
       setBalancePage(0)
       setPaymentPage(0)
       setBalanceState('loading')
@@ -707,7 +765,25 @@ export default function PaymentsPage({ supabase }) {
               )}
               {receipt.notes && <div><span>Note</span><strong>{receipt.notes}</strong></div>}
             </div>
+            {receipt.whatsappMessage && (
+              <div
+                className={`data-notice${receipt.whatsappError ? ' data-notice-error' : ''}`}
+                role={receipt.whatsappError ? 'alert' : 'status'}
+              >
+                <strong>{receipt.whatsappMessage}</strong>
+              </div>
+            )}
             <div className="dialog-actions">
+              {receipt.member_id && (
+                <a
+                  className="secondary-button"
+                  href={`/invoice/${encodeURIComponent(receipt.member_id)}`}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  View invoice
+                </a>
+              )}
               <button className="secondary-button" onClick={() => setReceipt(null)} type="button">
                 Close receipt
               </button>
