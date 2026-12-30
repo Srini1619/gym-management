@@ -1,0 +1,57 @@
+import { Dumbbell } from 'lucide-react'
+import './PortalTransition.css'
+
+const COPY_BY_KIND = {
+  join: {
+    kicker: 'MEMBERSHIP ENTRY',
+    title: 'STEP ONTO THE FLOOR',
+    subtitle: 'Preparing your registration…',
+  },
+  login: {
+    kicker: 'SECURE ACCESS',
+    title: 'ACCESS PORTAL',
+    subtitle: 'Opening sign-in…',
+  },
+  checkin: {
+    kicker: 'ATTENDANCE KIOSK',
+    title: 'FLOOR CHECK-IN',
+    subtitle: 'Launching punch scanner…',
+  },
+  home: {
+    kicker: 'GYM MANAGEMENT',
+    title: 'BACK HOME',
+    subtitle: 'Loading main floor…',
+  },
+}
+
+export default function PortalTransition({ phase, kind = 'join' }) {
+  if (phase === 'idle') {
+    return null
+  }
+
+  const copy = COPY_BY_KIND[kind] ?? COPY_BY_KIND.join
+
+  return (
+    <div
+      className={`portal-transition is-${phase} is-kind-${kind}`}
+      aria-hidden="true"
+    >
+      <div className="portal-shutter portal-shutter-left" />
+      <div className="portal-shutter portal-shutter-right" />
+      <div className="portal-seam" />
+      <div className="portal-centerpiece">
+        <span className="portal-shockwave" />
+        <span className="portal-shockwave portal-shockwave-delayed" />
+        <span className="portal-orbit" />
+        <span className="portal-emblem">
+          <Dumbbell size={28} strokeWidth={2.2} />
+        </span>
+        <div className="portal-copy">
+          <span className="portal-kicker">{copy.kicker}</span>
+          <strong className="portal-title">{copy.title}</strong>
+          <small className="portal-subtitle">{copy.subtitle}</small>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   CalendarDays,
@@ -34,6 +34,7 @@ import RegistrationQrPage from './pages/RegistrationQrPage'
 import SettingsPage from './pages/SettingsPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
+import PortalTransition from './components/PortalTransition'
 import { supabase, supabaseSetupMessage } from './lib/supabase'
 import './App.css'
 import './Modules.css'
@@ -432,7 +433,104 @@ export default function App() {
   const [adminCheck, setAdminCheck] = useState({ userId: null, status: 'checking', error: '' })
   const [authSaving, setAuthSaving] = useState(false)
   const [pathname, setPathname] = useState(() => window.location.pathname)
+  const [transition, setTransition] = useState({ phase: 'idle', kind: 'join' })
+  const transitionTimers = useRef([])
   const adminUserId = session?.user?.id
+
+  const clearTransitionTimers = useCallback(() => {
+    transitionTimers.current.forEach((timer) => clearTimeout(timer))
+    transitionTimers.current = []
+  }, [])
+
+  useEffect(() => () => clearTransitionTimers(), [clearTransitionTimers])
+
+  const triggerPortalNavigate = useCallback((href, nextPathname) => {
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (prefersReducedMotion) {
+      window.history.pushState({}, '', href)
+      setPathname(nextPathname)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      return
+    }
+
+    const kind =
+      nextPathname === '/join'
+        ? 'join'
+        : nextPathname === '/login'
+          ? 'login'
+          : nextPathname === '/check-in'
+            ? 'checkin'
+            : 'home'
+
+    clearTransitionTimers()
+    setTransition({ phase: 'entering', kind })
+
+    const holdTimer = window.setTimeout(() => {
+      window.history.pushState({}, '', href)
+      setPathname(nextPathname)
+      window.scrollTo({ top: 0, behavior: 'auto' })
+      setTransition({ phase: 'holding', kind })
+    }, 410)
+
+    const leaveTimer = window.setTimeout(() => {
+      setTransition({ phase: 'leaving', kind })
+    }, 640)
+
+    const endTimer = window.setTimeout(() => {
+      setTransition({ phase: 'idle', kind })
+    }, 1150)
+
+    transitionTimers.current = [holdTimer, leaveTimer, endTimer]
+  }, [clearTransitionTimers])
+
+  useEffect(() => {
+    function handleDocumentClick(event) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return
+      }
+      const target = event.target instanceof Element ? event.target.closest('a[href]') : null
+      if (!target || target.hasAttribute('download') || (target.target && target.target !== '_self')) {
+        return
+      }
+      const rawHref = target.getAttribute('href')
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) {
+        return
+      }
+      let parsed
+      try {
+        parsed = new URL(target.href, window.location.href)
+      } catch {
+        return
+      }
+      if (parsed.origin !== window.location.origin) {
+        return
+      }
+      const animatedRoutes = new Set(['/join', '/login', '/check-in', '/'])
+      if (!animatedRoutes.has(parsed.pathname)) {
+        return
+      }
+      const currentFull = `${window.location.pathname}${window.location.search}`
+      const nextFull = `${parsed.pathname}${parsed.search}`
+      if (currentFull === nextFull) {
+        return
+      }
+      event.preventDefault()
+      triggerPortalNavigate(nextFull, parsed.pathname)
+    }
+
+    document.addEventListener('click', handleDocumentClick, true)
+    return () => document.removeEventListener('click', handleDocumentClick, true)
+  }, [triggerPortalNavigate])
 
   useEffect(() => {
     function updatePathname() {
@@ -562,66 +660,62 @@ export default function App() {
     }
   }
 
+  let view
   if (supabase && authLoading) {
-    return <AccessStatus title="Checking your session…" message="Waiting for Supabase authentication." onSignOut={signOut} />
-  }
-
-  if (pathname === '/join') {
-    return <SelfRegistrationPage supabase={supabase} />
-  }
-  if (pathname === '/check-in') {
-    return <PublicCheckInPage supabase={supabase} />
-  }
-  if (pathname === '/invoice' || pathname.startsWith('/invoice/')) {
+    view = <AccessStatus title="Checking your session…" message="Waiting for Supabase authentication." onSignOut={signOut} />
+  } else if (pathname === '/join') {
+    view = <SelfRegistrationPage supabase={supabase} />
+  } else if (pathname === '/check-in') {
+    view = <PublicCheckInPage supabase={supabase} />
+  } else if (pathname === '/invoice' || pathname.startsWith('/invoice/')) {
     const invoiceId = pathname.match(/^\/invoice\/([^/]+)\/?$/)?.[1] ?? ''
-    return <PublicInvoicePage invoiceId={invoiceId} supabase={supabase} />
+    view = <PublicInvoicePage invoiceId={invoiceId} supabase={supabase} />
+  } else {
+    const currentAdminStatus =
+      adminCheck.userId === adminUserId ? adminCheck.status : 'checking'
+
+    if (supabase && session && currentAdminStatus === 'checking') {
+      view = <AccessStatus title="Verifying admin access…" message="Confirming your account has gym administrator permissions." onSignOut={signOut} />
+    } else if (supabase && session && currentAdminStatus === 'member') {
+      view = (
+        <MemberPortalPage
+          supabase={supabase}
+          userId={adminUserId}
+          onSignOut={signOut}
+        />
+      )
+    } else if (supabase && session && currentAdminStatus !== 'allowed') {
+      const message =
+        currentAdminStatus === 'denied'
+          ? 'This account is not linked to a gym member or administrator. Ask your gym administrator to send a portal invitation, or verify the admin account in public.gym_admins.'
+          : adminCheck.error || 'The database could not verify administrator access. Check the Supabase migration and try again.'
+      view = (
+        <AccessStatus
+          title={currentAdminStatus === 'denied' ? 'Portal access required.' : 'Account access could not be verified.'}
+          message={message}
+          onSignOut={signOut}
+        />
+      )
+    } else if (!session && pathname === '/login') {
+      view = (
+        <SignInScreen
+          authError={authError}
+          onSignIn={signIn}
+          saving={authSaving}
+          supabaseError={supabase ? '' : supabaseSetupMessage}
+        />
+      )
+    } else if (!session) {
+      view = <PublicWebsitePage supabase={supabase} />
+    } else {
+      view = <AppShell session={session} onSignOut={signOut} supabaseClient={supabase} />
+    }
   }
 
-  const currentAdminStatus =
-    adminCheck.userId === adminUserId ? adminCheck.status : 'checking'
-
-  if (supabase && session && currentAdminStatus === 'checking') {
-    return <AccessStatus title="Verifying admin access…" message="Confirming your account has gym administrator permissions." onSignOut={signOut} />
-  }
-
-  if (supabase && session && currentAdminStatus === 'member') {
-    return (
-      <MemberPortalPage
-        supabase={supabase}
-        userId={adminUserId}
-        onSignOut={signOut}
-      />
-    )
-  }
-
-  if (supabase && session && currentAdminStatus !== 'allowed') {
-    const message =
-      currentAdminStatus === 'denied'
-        ? 'This account is not linked to a gym member or administrator. Ask your gym administrator to send a portal invitation, or verify the admin account in public.gym_admins.'
-        : adminCheck.error || 'The database could not verify administrator access. Check the Supabase migration and try again.'
-    return (
-      <AccessStatus
-        title={currentAdminStatus === 'denied' ? 'Portal access required.' : 'Account access could not be verified.'}
-        message={message}
-        onSignOut={signOut}
-      />
-    )
-  }
-
-  if (!session && pathname === '/login') {
-    return (
-      <SignInScreen
-        authError={authError}
-        onSignIn={signIn}
-        saving={authSaving}
-        supabaseError={supabase ? '' : supabaseSetupMessage}
-      />
-    )
-  }
-
-  if (!session) {
-    return <PublicWebsitePage supabase={supabase} />
-  }
-
-  return <AppShell session={session} onSignOut={signOut} supabaseClient={supabase} />
+  return (
+    <>
+      {view}
+      <PortalTransition phase={transition.phase} kind={transition.kind} />
+    </>
+  )
 }
