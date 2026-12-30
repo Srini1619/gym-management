@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MessageSquareText, Send, ShieldCheck } from 'lucide-react'
-import { formatDate } from '../lib/membership'
+import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import { WHATSAPP_TEMPLATES, whatsappTemplateLabel } from '../lib/whatsapp'
 import '../Modules.css'
 
@@ -41,11 +41,6 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
   const [logState, setLogState] = useState(supabase ? 'loading' : 'unconfigured')
   const [logError, setLogError] = useState('')
   const [selectedMemberId, setSelectedMemberId] = useState('')
-  const [selectedTemplateKey, setSelectedTemplateKey] = useState('welcome')
-  const [payments, setPayments] = useState([])
-  const [paymentState, setPaymentState] = useState('idle')
-  const [paymentError, setPaymentError] = useState('')
-  const [selectedPaymentId, setSelectedPaymentId] = useState('')
   const [saveState, setSaveState] = useState('idle')
   const [saveMessage, setSaveMessage] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -143,52 +138,9 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
     }
   }, [supabase, refreshKey])
 
-  useEffect(() => {
-    if (!supabase || selectedTemplateKey !== 'payment_confirmation' || !selectedMemberId) {
-      return undefined
-    }
-
-    let cancelled = false
-
-    supabase
-      .from('payments')
-      .select('id,receipt_number,amount,payment_date')
-      .eq('member_id', selectedMemberId)
-      .order('created_at', { ascending: false })
-      .limit(30)
-      .then(({ data, error }) => {
-        if (cancelled) {
-          return
-        }
-        if (error) {
-          setPaymentState('error')
-          setPaymentError(error.message)
-          return
-        }
-        const rows = data ?? []
-        setPayments(rows)
-        setSelectedPaymentId(rows[0]?.id ?? '')
-        setPaymentState('ready')
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          setPaymentState('error')
-          setPaymentError(errorText(error, 'Payment records could not be loaded.'))
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [supabase, selectedTemplateKey, selectedMemberId])
-
   const selectedMember = useMemo(
     () => members.find((member) => member.id === selectedMemberId),
     [members, selectedMemberId],
-  )
-  const selectedTemplate = useMemo(
-    () => templates.find((template) => template.template_key === selectedTemplateKey),
-    [templates, selectedTemplateKey],
   )
   const templatesReady = templateState === 'ready' && templates.length === WHATSAPP_TEMPLATES.length
   const hasUnsavedTemplates = templatesReady && templates.some((template) =>
@@ -197,14 +149,9 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
   const canSend = Boolean(
     supabase &&
     selectedMember &&
-    selectedTemplate &&
-    templatesReady &&
-    !hasUnsavedTemplates &&
     memberState === 'ready' &&
     saveState !== 'saving' &&
-    sendState !== 'sending' &&
-    (selectedTemplateKey !== 'payment_confirmation' ||
-      (paymentState === 'ready' && selectedPaymentId)),
+    sendState !== 'sending',
   )
 
   function updateTemplate(templateKey, body) {
@@ -215,26 +162,10 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
     setSaveError('')
   }
 
-  function changeTemplate(templateKey) {
-    setSelectedTemplateKey(templateKey)
-    setPaymentError('')
-    setSendError('')
-    setPayments([])
-    setSelectedPaymentId('')
-    setPaymentState(
-      templateKey === 'payment_confirmation' && selectedMemberId ? 'loading' : 'idle',
-    )
-  }
-
   function changeMember(memberId) {
     setSelectedMemberId(memberId)
-    setPaymentError('')
     setSendError('')
-    setPayments([])
-    setSelectedPaymentId('')
-    setPaymentState(
-      selectedTemplateKey === 'payment_confirmation' && memberId ? 'loading' : 'idle',
-    )
+    setSendMessage('')
   }
 
   async function saveTemplates(event) {
@@ -286,21 +217,35 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
     setSendError('')
     setSendMessage('')
     try {
-      const body = {
-        memberId: selectedMember.id,
-        templateKey: selectedTemplateKey,
-        ...(selectedTemplateKey === 'payment_confirmation'
-          ? { paymentId: selectedPaymentId }
-          : {}),
+      const formattedPhone = normalizeWhatsAppApiPhone(selectedMember.phone_number)
+      if (!/^\d{8,15}$/.test(formattedPhone)) {
+        throw new Error('The member phone number must include a valid country code.')
       }
-      const { data, error } = await supabase.functions.invoke('send-whatsapp-notification', { body })
+      const { data, error } = await supabase.functions.invoke('send-whatsapp', {
+        body: {
+          phone: formattedPhone,
+          templateName: 'hello_world',
+          languageCode: 'en_US',
+        },
+      })
       if (error) {
         throw new Error(error.message)
       }
-      if (data?.status === 'sent') {
+      if (data?.status === 'sent' || data?.success === true) {
         setSendMessage(`WhatsApp accepted the message for ${selectedMember.full_name}.`)
       } else if (data?.status === 'pending') {
         setSendMessage(data.message || 'No message was sent. The notification remains pending.')
+      } else if (
+        data?.error ||
+        data?.success === false ||
+        data?.status === 'failed' ||
+        data?.status === 'error'
+      ) {
+        throw new Error(
+          typeof data.message === 'string'
+            ? data.message
+            : 'The WhatsApp function reported that the message was not sent.',
+        )
       } else {
         throw new Error(data?.message || 'The notification did not reach a confirmed sent or pending state.')
       }
@@ -423,11 +368,11 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
             <Send size={16} aria-hidden="true" />
           </div>
           <p className="whatsapp-send-copy">
-            Choose a saved template and member. Save template edits before sending; each send is confirmed before the Edge Function is called.
+            Choose a member. This deployed function sends the fixed hello_world template in en_US; saved message templates do not change the outgoing message.
           </p>
           {hasUnsavedTemplates && (
             <p className="whatsapp-unsaved-note" role="status">
-              Save template changes before sending.
+              Unsaved template edits do not affect hello_world messages.
             </p>
           )}
           {memberError && (
@@ -452,39 +397,6 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
                 ))}
               </select>
             </label>
-            <label className="form-field">
-              <span>Message type</span>
-              <select
-                onChange={(event) => changeTemplate(event.target.value)}
-                required
-                value={selectedTemplateKey}
-              >
-                {WHATSAPP_TEMPLATES.map((template) => (
-                  <option key={template.key} value={template.key}>{template.label}</option>
-                ))}
-              </select>
-            </label>
-            {selectedTemplateKey === 'payment_confirmation' && (
-              <label className="form-field">
-                <span>Recorded payment</span>
-                <select
-                  disabled={paymentState !== 'ready' || payments.length === 0}
-                  onChange={(event) => setSelectedPaymentId(event.target.value)}
-                  required
-                  value={selectedPaymentId}
-                >
-                  {payments.length === 0 && <option value="">No recorded payments</option>}
-                  {payments.map((payment) => (
-                    <option key={payment.id} value={payment.id}>
-                      {payment.receipt_number} — {formatDate(payment.payment_date)}
-                    </option>
-                  ))}
-                </select>
-                {paymentError && (
-                  <small className="form-error">{paymentError}</small>
-                )}
-              </label>
-            )}
             {selectedMember && (
               <div className="whatsapp-recipient">
                 <span>Recipient</span>
@@ -568,7 +480,7 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
         )}
       </section>
 
-      {confirmSend && selectedMember && selectedTemplate && (
+      {confirmSend && selectedMember && (
         <div className="modal-backdrop" role="presentation">
           <section
             className="member-dialog whatsapp-confirm-dialog"
@@ -579,11 +491,11 @@ export default function WhatsAppNotificationsPage({ supabase, userId }) {
             <div className="dialog-heading">
               <div>
                 <p className="panel-kicker">Confirm WhatsApp action</p>
-                <h2 id="whatsapp-confirm-heading">{selectedTemplate.label}</h2>
+                <h2 id="whatsapp-confirm-heading">hello_world · en_US</h2>
               </div>
             </div>
             <p className="whatsapp-confirm-copy">
-              This will send a message to {selectedMember.full_name} at {selectedMember.phone_number} if the WhatsApp API is configured. Otherwise, the request will be logged as Pending and no message will be sent.
+              This will send the hello_world template to {selectedMember.full_name} at {selectedMember.phone_number}. The deployed Edge Function determines whether the message is sent or remains pending.
             </p>
             <div className="dialog-actions">
               <button

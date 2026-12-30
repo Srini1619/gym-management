@@ -142,11 +142,11 @@ If the first three migrations are already applied, run only
 SQL Editor. It is additive and seeds the five default message templates without
 changing existing member, attendance, or payment records.
 
-Deploy the two Edge Functions with the Supabase CLI from this project folder:
+Deploy the member portal invitation Edge Function with the Supabase CLI from
+this project folder:
 
 ```powershell
 supabase functions deploy invite-member-portal
-supabase functions deploy send-whatsapp-notification
 ```
 
 In **Authentication → URL Configuration**, add the app URL you use locally
@@ -176,10 +176,13 @@ supabase secrets set `
 
 Never put WhatsApp credentials, the Supabase service-role key, or other
 privileged secrets in `.env.local`, a `VITE_` variable, or frontend code. The
-WhatsApp page supports template editing and administrator-triggered sends.
-Each request is logged; without WhatsApp secrets it stays Pending and no
-message is sent. Automatic scheduled expiry reminders are not configured by
-this implementation.
+Admin WhatsApp page, member approval flow, and `/join` all invoke the separately
+deployed `send-whatsapp` function with a digits-only phone, `hello_world`, and
+`en_US`. This checkout does not include that function's source, so it cannot be
+deployed with the commands above. The legacy
+`send-whatsapp-notification` and `send-registration-confirmation` functions
+remain in the repository but are no longer invoked by the frontend.
+Automatic scheduled expiry reminders are not configured by this implementation.
 
 ## Public gym website
 
@@ -201,24 +204,13 @@ write to `members`. After saving a consented inquiry, the form invokes
 `send-whatsapp` with the `hello_world` template. WhatsApp errors are logged in
 the browser console and do not prevent the registration confirmation. Admins
 can review requests under **Inquiries**.
-**Approve & enroll** uses the existing member form, then requests the configured
-WhatsApp welcome message after the member and approval are saved.
+**Approve & enroll** uses the existing member form, then requests the
+`hello_world` WhatsApp template after the member and approval are saved.
 
 This checkout does not contain a `send-whatsapp` Edge Function source directory.
 Deploy that function from its source project before expecting WhatsApp messages
 to send. The `/join` page calls it as a best-effort operation; a missing or
-failing function does not undo the saved inquiry. The older
-`send-registration-confirmation` function remains in this repository but is no
-longer called by `/join`.
-
-To deploy the existing notification functions from this project directory,
-link the Supabase project once:
-
-```powershell
-supabase link --project-ref YOUR_PROJECT_REF
-supabase functions deploy send-registration-confirmation --no-verify-jwt
-supabase functions deploy send-whatsapp-notification
-```
+failing function does not undo the saved inquiry.
 
 Set WhatsApp Business Cloud API secrets in the Supabase project, not in Vite or
 browser code. Replace the example values with credentials from Meta’s
