@@ -28,6 +28,7 @@ import ExpiryManagementPage from './pages/ExpiryManagementPage'
 import ExcelReportsPage from './pages/ExcelReportsPage'
 import FitnessPlansPage from './pages/FitnessPlansPage'
 import MemberInquiriesPage from './pages/MemberInquiriesPage'
+import MemberLoginPage from './pages/MemberLoginPage'
 import MemberPortalPage from './pages/MemberPortalPage'
 import PublicWebsitePage from './pages/PublicWebsitePage'
 import PublicCheckInPage from './pages/PublicCheckInPage'
@@ -60,9 +61,6 @@ const navigation = [
 ]
 
 function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
-  const [loginMode, setLoginMode] = useState(() =>
-    new URLSearchParams(window.location.search).get('mode') === 'member' ? 'member' : 'admin',
-  )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [formError, setFormError] = useState('')
@@ -87,35 +85,14 @@ function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
         <div className="brand-lockup auth-brand">
           <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
           <span className="brand-name">GYM<span> MANAGEMENT</span></span>
-          <p>{loginMode === 'admin' ? 'ADMIN PORTAL' : 'MEMBER PORTAL'}</p>
+          <p>ADMIN PORTAL</p>
         </div>
         <div className="auth-copy">
-          <p className="panel-kicker">Secure access</p>
-          <h1>{loginMode === 'admin' ? 'Sign in to your gym.' : 'Sign in to your membership.'}</h1>
+          <p className="panel-kicker">Staff & owner access</p>
+          <h1>Admin Sign In.</h1>
           <p>
-            {loginMode === 'admin'
-              ? 'Use your gym administrator account.'
-              : 'Use the account invitation sent by your gym.'}
-            {' '}Your account role determines which records you can access.
+            Use your gym administrator account to manage members, payments, attendance, and settings.
           </p>
-        </div>
-        <div className="auth-mode-switch" role="group" aria-label="Choose sign-in type">
-          <button
-            aria-pressed={loginMode === 'admin'}
-            className={loginMode === 'admin' ? 'is-selected' : ''}
-            onClick={() => setLoginMode('admin')}
-            type="button"
-          >
-            Admin
-          </button>
-          <button
-            aria-pressed={loginMode === 'member'}
-            className={loginMode === 'member' ? 'is-selected' : ''}
-            onClick={() => setLoginMode('member')}
-            type="button"
-          >
-            Member
-          </button>
         </div>
         {(authError || supabaseError) && (
           <div className="data-notice data-notice-error" role="alert">
@@ -125,7 +102,7 @@ function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
         )}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label className="form-field">
-            <span>Email</span>
+            <span>Admin Email</span>
             <input
               autoComplete="username"
               autoFocus
@@ -147,13 +124,13 @@ function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
           </label>
           {formError && <p className="form-error" role="alert">{formError}</p>}
           <button className="primary-button auth-submit" type="submit" disabled={saving}>
-            {saving ? 'Signing in…' : 'Sign in'}
+            {saving ? 'Signing in…' : 'Sign in as Admin'}
           </button>
         </form>
-        <p className="auth-footnote">
-          {loginMode === 'admin'
-            ? 'Admin accounts are managed in Supabase; public sign-up is disabled.'
-            : 'Member accounts are created by an administrator; public sign-up is disabled.'}
+        <p className="auth-footnote member-login-footer">
+          Admin accounts are managed in Supabase; public sign-up is disabled.
+          <br />
+          Gym member? <a href="/member-login">Member login →</a>
         </p>
       </section>
     </main>
@@ -440,6 +417,7 @@ export default function App() {
   const [adminCheck, setAdminCheck] = useState({ userId: null, status: 'checking', error: '' })
   const [authSaving, setAuthSaving] = useState(false)
   const [pathname, setPathname] = useState(() => window.location.pathname)
+  const [searchParams, setSearchParams] = useState(() => window.location.search)
   const [transition, setTransition] = useState({ phase: 'idle', kind: 'join' })
   const transitionTimers = useRef([])
   const adminUserId = session?.user?.id
@@ -466,18 +444,22 @@ export default function App() {
     const kind =
       nextPathname === '/join'
         ? 'join'
-        : nextPathname === '/login'
-          ? 'login'
-          : nextPathname === '/check-in'
-            ? 'checkin'
-            : 'home'
+        : nextPathname === '/member-login'
+          ? 'member-login'
+          : nextPathname === '/login'
+            ? 'login'
+            : nextPathname === '/check-in'
+              ? 'checkin'
+              : 'home'
 
     clearTransitionTimers()
     setTransition({ phase: 'entering', kind })
 
     const holdTimer = window.setTimeout(() => {
       window.history.pushState({}, '', href)
-      setPathname(nextPathname)
+      const parsedNext = new URL(href, window.location.origin)
+      setPathname(parsedNext.pathname)
+      setSearchParams(parsedNext.search)
       window.scrollTo({ top: 0, behavior: 'auto' })
       setTransition({ phase: 'holding', kind })
     }, 410)
@@ -522,7 +504,7 @@ export default function App() {
       if (parsed.origin !== window.location.origin) {
         return
       }
-      const animatedRoutes = new Set(['/join', '/login', '/check-in', '/'])
+      const animatedRoutes = new Set(['/join', '/login', '/member-login', '/check-in', '/'])
       if (!animatedRoutes.has(parsed.pathname)) {
         return
       }
@@ -542,6 +524,7 @@ export default function App() {
   useEffect(() => {
     function updatePathname() {
       setPathname(window.location.pathname)
+      setSearchParams(window.location.search)
     }
     window.addEventListener('popstate', updatePathname)
     return () => window.removeEventListener('popstate', updatePathname)
@@ -667,6 +650,10 @@ export default function App() {
     }
   }
 
+  const memberLoginMode = new URLSearchParams(searchParams).get('mode') || 'signin'
+  const isMemberSetPasswordFlow =
+    pathname === '/member-login' && memberLoginMode === 'set-password' && Boolean(session)
+
   let view
   if (supabase && authLoading) {
     view = <AccessStatus title="Checking your session…" message="Waiting for Supabase authentication." onSignOut={signOut} />
@@ -680,6 +667,34 @@ export default function App() {
   } else if (pathname === '/renew' || pathname.startsWith('/renew/')) {
     const renewMemberId = pathname.match(/^\/renew\/([^/]+)\/?$/)?.[1] ?? ''
     view = <PublicRenewalPage memberId={renewMemberId} supabase={supabase} />
+  } else if (isMemberSetPasswordFlow) {
+    view = (
+      <MemberLoginPage
+        authError={authError}
+        mode="set-password"
+        onPasswordCreated={() => {
+          window.history.replaceState({}, '', '/member-login')
+          setSearchParams('')
+        }}
+        onSignIn={signIn}
+        onSignOut={signOut}
+        saving={authSaving}
+        session={session}
+        supabase={supabase}
+      />
+    )
+  } else if (!session && pathname === '/member-login') {
+    view = (
+      <MemberLoginPage
+        authError={authError}
+        mode={memberLoginMode}
+        onSignIn={signIn}
+        onSignOut={signOut}
+        saving={authSaving}
+        session={null}
+        supabase={supabase}
+      />
+    )
   } else {
     const currentAdminStatus =
       adminCheck.userId === adminUserId ? adminCheck.status : 'checking'

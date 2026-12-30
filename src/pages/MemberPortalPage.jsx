@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
+  Activity,
   CalendarDays,
   Clock3,
   Dumbbell,
+  KeyRound,
   LogOut,
   Receipt,
   RefreshCw,
   UserRound,
+  WalletCards,
+  X,
   Zap,
 } from 'lucide-react'
 import DigitalMemberCard from '../components/DigitalMemberCard'
@@ -14,7 +18,6 @@ import LiveCrowdMeter from '../components/LiveCrowdMeter'
 import ProgressTracker from '../components/ProgressTracker'
 import StreakLeaderboard from '../components/StreakLeaderboard'
 import UpiQrCard from '../components/UpiQrCard'
-import { calculateAttendanceStats } from '../lib/streaks'
 import {
   formatCurrency,
   formatDate,
@@ -27,9 +30,11 @@ import {
   getAttendanceDurationMinutes,
   getAttendancePunchStatus,
 } from '../lib/attendance'
+import { calculateAttendanceStats } from '../lib/streaks'
 import { loadRazorpayCheckoutScript } from '../lib/upi'
 import '../Modules.css'
 import './PaymentsPage.css'
+import './MemberLogin.css'
 
 const MEMBER_COLUMNS =
   'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status'
@@ -58,7 +63,7 @@ function daysUntil(dateValue, today) {
 function paymentMethodLabel(method) {
   return {
     cash: 'Cash',
-    upi: 'UPI',
+    upi: 'GPay / UPI',
     card: 'Card',
     bank_transfer: 'Bank transfer',
     other: 'Other',
@@ -67,6 +72,7 @@ function paymentMethodLabel(method) {
 
 export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const today = localDateISO()
+  const [activeTab, setActiveTab] = useState('pass')
   const [member, setMember] = useState(null)
   const [attendance, setAttendance] = useState([])
   const [payments, setPayments] = useState([])
@@ -81,6 +87,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const [fitnessPlan, setFitnessPlan] = useState(null)
   const [completedExercises, setCompletedExercises] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
+  const [showPasswordModal, setShowPasswordModal] = useState(false)
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [passwordState, setPasswordState] = useState('idle')
@@ -103,24 +110,19 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
     setPasswordState('saving')
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword })
-      if (error) {
-        throw new Error(error.message)
-      }
-      setPasswordMessage('Portal password updated.')
+      if (error) throw new Error(error.message)
+      setPasswordMessage('Password updated successfully.')
       setNewPassword('')
       setConfirmPassword('')
     } catch (error) {
-      setPasswordError(errorText(error, 'The portal password could not be updated.'))
+      setPasswordError(errorText(error, 'Could not update password.'))
     } finally {
       setPasswordState('idle')
     }
   }
 
   useEffect(() => {
-    if (!supabase || !userId) {
-      return undefined
-    }
-
+    if (!supabase || !userId) return undefined
     let cancelled = false
 
     async function loadPortal() {
@@ -136,17 +138,13 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           .eq('auth_user_id', userId)
           .maybeSingle()
 
-        if (memberQueryError) {
-          throw new Error(memberQueryError.message)
-        }
+        if (memberQueryError) throw new Error(memberQueryError.message)
         if (!memberRecord) {
-          setLoadError('No member record is linked to this login. Ask your gym administrator to send a portal invitation.')
+          setLoadError('No member record is linked to this login. Ask your gym administrator to link your email.')
           setLoadState('error')
           return
         }
-        if (cancelled) {
-          return
-        }
+        if (cancelled) return
 
         setMember(memberRecord)
         setLoadState('ready')
@@ -167,19 +165,11 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
             .limit(HISTORY_LIMIT),
         ])
 
-        if (cancelled) {
-          return
-        }
-        if (attendanceResult.error) {
-          setAttendanceError(attendanceResult.error.message)
-        } else {
-          setAttendance(attendanceResult.data ?? [])
-        }
-        if (paymentResult.error) {
-          setPaymentError(paymentResult.error.message)
-        } else {
-          setPayments(paymentResult.data ?? [])
-        }
+        if (cancelled) return
+        if (attendanceResult.error) setAttendanceError(attendanceResult.error.message)
+        else setAttendance(attendanceResult.data ?? [])
+        if (paymentResult.error) setPaymentError(paymentResult.error.message)
+        else setPayments(paymentResult.data ?? [])
       } catch (error) {
         if (!cancelled) {
           setLoadError(errorText(error, 'Your member profile could not be loaded.'))
@@ -195,9 +185,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   }, [supabase, userId, refreshKey])
 
   useEffect(() => {
-    if (!supabase) {
-      return undefined
-    }
+    if (!supabase) return undefined
     let cancelled = false
     supabase
       .from('gym_public_settings')
@@ -205,18 +193,14 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
       .eq('id', true)
       .maybeSingle()
       .then(async ({ data, error }) => {
-        if (cancelled) {
-          return
-        }
+        if (cancelled) return
         if (error) {
           const fallback = await supabase
             .from('gym_public_settings')
             .select('upi_id,upi_payee_name')
             .eq('id', true)
             .maybeSingle()
-          if (!cancelled && !fallback.error) {
-            setUpiSettings(fallback.data)
-          }
+          if (!cancelled && !fallback.error) setUpiSettings(fallback.data)
           return
         }
         setUpiSettings(data)
@@ -267,9 +251,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
     ])
       .then(([planRes, logRes]) => {
         if (cancelled) return
-        if (!planRes.error && planRes.data) {
-          setFitnessPlan(planRes.data)
-        }
+        if (!planRes.error && planRes.data) setFitnessPlan(planRes.data)
         if (!logRes.error && Array.isArray(logRes.data?.completed_keys)) {
           setCompletedExercises(logRes.data.completed_keys)
         }
@@ -300,9 +282,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   }
 
   async function payDueWithRazorpay() {
-    if (!supabase || !member || balanceDue <= 0) {
-      return
-    }
+    if (!supabase || !member || balanceDue <= 0) return
     setPayBusy(true)
     setPayError('')
     setPayMessage('')
@@ -314,9 +294,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           amount: Number(balanceDue.toFixed(2)),
         },
       })
-      if (error) {
-        throw new Error(error.message || 'Could not start Razorpay payment.')
-      }
+      if (error) throw new Error(error.message || 'Could not start Razorpay payment.')
       if (!data?.orderId || !data?.keyId) {
         throw new Error(data?.error || 'Payment order details were incomplete.')
       }
@@ -336,7 +314,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
         },
         theme: { color: '#2563EB' },
         handler() {
-          setPayMessage('Payment received! Your GPay / UPI receipt will auto-update in a moment.')
+          setPayMessage('Payment received! Your GPay / UPI receipt will auto-update shortly.')
           setTimeout(reloadPortal, 2500)
         },
       })
@@ -350,11 +328,6 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
   const status = member ? getMembershipStatus(member, today) : null
   const remainingDays = member ? daysUntil(member.membership_end_date, today) : 0
-  const renewalCopy = status === 'expired'
-    ? 'Your membership has ended. Contact the gym team to choose a plan and renew.'
-    : status === 'upcoming'
-      ? 'Your membership has not started yet. Contact the gym team if you need to update your start date.'
-      : 'Contact the gym team before your end date to arrange a renewal.'
 
   return (
     <div className="member-portal-shell">
@@ -363,388 +336,433 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           <span className="brand-mark"><Dumbbell size={18} aria-hidden="true" /></span>
           <span>GYM<span> MANAGEMENT</span><small>MEMBER PORTAL</small></span>
         </a>
-        <button
-          className="secondary-button member-portal-signout"
-          type="button"
-          onClick={onSignOut}
-        >
-          <LogOut size={14} aria-hidden="true" />
-          Sign out
-        </button>
+        <div className="member-portal-topbar-actions">
+          <button
+            className="secondary-button"
+            onClick={() => {
+              setPasswordError('')
+              setPasswordMessage('')
+              setShowPasswordModal(true)
+            }}
+            type="button"
+          >
+            <KeyRound size={14} aria-hidden="true" />
+            Password
+          </button>
+          <button
+            className="secondary-button member-portal-signout"
+            type="button"
+            onClick={onSignOut}
+          >
+            <LogOut size={14} aria-hidden="true" />
+            Sign out
+          </button>
+        </div>
       </header>
 
       <main className="member-portal-content">
         <section className="welcome-row member-portal-welcome" aria-labelledby="member-portal-heading">
           <div>
-            <p className="panel-kicker">Your account</p>
-            <h1 id="member-portal-heading">Member portal</h1>
-            <p className="welcome-subtitle">Your membership, attendance, and payment records.</p>
+            <p className="panel-kicker">Your gym space</p>
+            <h1 id="member-portal-heading">
+              {member ? `Hi, ${member.full_name.split(/\s+/)[0]}` : 'Member portal'}
+            </h1>
+            <p className="welcome-subtitle">Pass, attendance, payments & workout — neat and simple.</p>
           </div>
           {member && (
             <span className="member-portal-roll">
-              Roll number <strong>{member.roll_number}</strong>
+              Roll <strong>#{member.roll_number}</strong>
             </span>
           )}
         </section>
 
         {loadError && (
           <div className="data-notice data-notice-error" role="alert">
-            <strong>{loadState === 'error' ? 'Member profile unavailable.' : 'Member profile could not be loaded.'}</strong>
+            <strong>Member profile unavailable.</strong>
             <span>{loadError}</span>
           </div>
         )}
-        {loadState === 'loading' && (
-          <p className="table-message">Loading your member profile…</p>
-        )}
+        {loadState === 'loading' && <p className="table-message">Loading your member portal…</p>}
 
         {member && (
           <>
-            <section
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                gap: 14,
-                marginBottom: 14,
-              }}
-              aria-label="Digital member pass and live gym crowd"
-            >
-              <DigitalMemberCard member={member} stats={attendanceStats} status={status} />
-              <LiveCrowdMeter supabase={supabase} />
-            </section>
+            <nav className="member-portal-tabs" aria-label="Member portal sections">
+              {[
+                { id: 'pass', label: 'My Pass', icon: UserRound },
+                { id: 'attendance', label: 'Attendance', icon: CalendarDays },
+                { id: 'payments', label: balanceDue > 0 ? `Payments (${formatCurrency(balanceDue)})` : 'Payments', icon: WalletCards },
+                { id: 'fitness', label: 'Workout & Progress', icon: Activity },
+              ].map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`member-portal-tab${activeTab === id ? ' is-active' : ''}`}
+                  onClick={() => setActiveTab(id)}
+                  aria-current={activeTab === id ? 'page' : undefined}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </nav>
 
-            <section className="member-portal-overview" aria-label="Member and membership details">
-              <article className="panel member-portal-profile">
-                <div className="member-portal-identity">
-                  <span className="member-portal-avatar" aria-hidden="true">
-                    {member.full_name.trim().slice(0, 1).toUpperCase()}
-                  </span>
-                  <div>
-                    <p className="panel-kicker">Member profile</p>
-                    <h2>{member.full_name}</h2>
-                    <span>{member.roll_number}</span>
-                  </div>
-                </div>
-                <dl className="member-portal-details">
-                  <div><dt>Phone</dt><dd>{member.phone_number}</dd></div>
-                  <div><dt>Email</dt><dd>{member.email || 'Not provided'}</dd></div>
-                  <div><dt>Joined</dt><dd>{formatDate(member.join_date)}</dd></div>
-                </dl>
-              </article>
-
-              <article className={`panel member-portal-membership status-panel-${status}`}>
-                <div className="member-portal-membership-heading">
-                  <div>
-                    <p className="panel-kicker">Membership status</p>
-                    <h2>{member.membership_plan}</h2>
-                  </div>
-                  <span className={`membership-status status-${status}`}>
-                    <span className="status-dot" />
-                    {statusLabel(status)}
-                  </span>
-                </div>
-                <dl className="member-portal-membership-dates">
-                  <div><dt>Starts</dt><dd>{formatDate(member.membership_start_date)}</dd></div>
-                  <div><dt>Ends</dt><dd>{formatDate(member.membership_end_date)}</dd></div>
-                  <div><dt>Membership fee</dt><dd>{formatCurrency(member.membership_fees)}</dd></div>
-                  <div>
-                    <dt>Payment status</dt>
-                    <dd className={`member-portal-payment-state payment-${member.payment_status}`}>
-                      {member.payment_status === 'paid' ? 'Paid' : 'Pending'}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="member-portal-renewal-copy">
-                  <Clock3 size={14} aria-hidden="true" />
-                  {status === 'expired'
-                    ? 'Membership expired'
-                    : status === 'upcoming'
-                      ? `Starts in ${Math.max(0, -remainingDays)} days`
-                      : remainingDays === 0
-                        ? 'Ends today'
-                        : `${remainingDays} days remaining`}
-                  {' · '}{renewalCopy}
-                </p>
-              </article>
-            </section>
-
-            {balanceDue > 0 && (
-              <section className="member-portal-pay-panel" aria-labelledby="member-pay-heading">
-                <div className="member-portal-pay-head">
-                  <div>
-                    <p className="panel-kicker">Pay online · GPay / UPI</p>
-                    <h2 id="member-pay-heading">Clear your pending membership fee</h2>
-                  </div>
-                  <strong className="member-portal-pay-due">{formatCurrency(balanceDue)}</strong>
-                </div>
-
-                {hasRazorpay && (
-                  <div className="member-portal-razorpay-box">
-                    <div>
-                      <strong>Instant Auto-Verified GPay / UPI</strong>
-                      <small>Your payment records automatically right after checkout.</small>
+            {activeTab === 'pass' && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                <section
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+                    gap: 14,
+                  }}
+                >
+                  <DigitalMemberCard member={member} stats={attendanceStats} status={status} />
+                  <article className={`panel member-portal-membership status-panel-${status}`}>
+                    <div className="member-portal-membership-heading">
+                      <div>
+                        <p className="panel-kicker">Membership</p>
+                        <h2>{member.membership_plan}</h2>
+                      </div>
+                      <span className={`membership-status status-${status}`}>
+                        <span className="status-dot" />
+                        {statusLabel(status)}
+                      </span>
                     </div>
-                    <button
-                      className="primary-button"
-                      disabled={payBusy}
-                      onClick={payDueWithRazorpay}
-                      type="button"
-                    >
-                      <Zap size={14} aria-hidden="true" />
-                      {payBusy ? 'Opening GPay…' : `Pay ${formatCurrency(balanceDue)}`}
-                    </button>
-                  </div>
-                )}
-
-                {payError && (
-                  <div className="data-notice data-notice-error" role="alert"><strong>{payError}</strong></div>
-                )}
-                {payMessage && (
-                  <div className="data-notice settings-success" role="status">
-                    <strong>{payMessage}</strong>
-                    <button className="secondary-button" onClick={reloadPortal} type="button">
-                      <RefreshCw size={12} aria-hidden="true" />
-                      Refresh status
-                    </button>
-                  </div>
-                )}
-
-                <div className="member-portal-pay-grid">
-                  <UpiQrCard
-                    amount={balanceDue}
-                    heading={`Scan UPI QR to pay ${formatCurrency(balanceDue)}`}
-                    note={`Gym Roll ${member.roll_number}`}
-                    payeeName={upiSettings?.upi_payee_name}
-                    subtitle="Scan with GPay, PhonePe, or Paytm. Your gym payee name is shown below."
-                    upiId={upiSettings?.upi_id}
-                  />
-                </div>
-              </section>
+                    <dl className="member-portal-membership-dates">
+                      <div><dt>Starts</dt><dd>{formatDate(member.membership_start_date)}</dd></div>
+                      <div><dt>Ends</dt><dd>{formatDate(member.membership_end_date)}</dd></div>
+                      <div><dt>Fee</dt><dd>{formatCurrency(member.membership_fees)}</dd></div>
+                      <div>
+                        <dt>Payment</dt>
+                        <dd className={`member-portal-payment-state payment-${balanceDue > 0 ? 'pending' : 'paid'}`}>
+                          {balanceDue > 0 ? `Due ${formatCurrency(balanceDue)}` : 'Paid'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="member-portal-renewal-copy">
+                      <Clock3 size={14} aria-hidden="true" />
+                      {status === 'expired'
+                        ? 'Expired — renew in Payments tab'
+                        : status === 'upcoming'
+                          ? `Starts in ${Math.max(0, -remainingDays)} days`
+                          : remainingDays === 0
+                            ? 'Ends today'
+                            : `${remainingDays} days remaining`}
+                    </p>
+                    {balanceDue > 0 && (
+                      <button
+                        className="primary-button"
+                        onClick={() => setActiveTab('payments')}
+                        type="button"
+                        style={{ marginTop: 12, justifySelf: 'start' }}
+                      >
+                        <Zap size={14} aria-hidden="true" />
+                        Pay {formatCurrency(balanceDue)} via GPay / UPI
+                      </button>
+                    )}
+                  </article>
+                </section>
+              </div>
             )}
 
-            {fitnessPlan && Array.isArray(fitnessPlan.workout_days) && fitnessPlan.workout_days.length > 0 && (() => {
-              const items = fitnessPlan.workout_days
-              const doneCount = items.filter((item) => completedExercises.includes(item)).length
-              const pct = Math.round((doneCount / items.length) * 100)
-              const circ = 2 * Math.PI * 26
-              const offset = circ - (pct / 100) * circ
-              return (
-                <section className="panel" aria-labelledby="workout-heading" style={{ display: 'grid', gap: 14 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            {activeTab === 'attendance' && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                <LiveCrowdMeter supabase={supabase} compact />
+                <article className="panel member-history-panel">
+                  <div className="member-history-heading">
                     <div>
-                      <p className="panel-kicker">{fitnessPlan.goal} · {fitnessPlan.split_name}</p>
-                      <h2 id="workout-heading" style={{ margin: 0 }}>Today&apos;s Workout Checklist</h2>
+                      <p className="panel-kicker">Check-ins</p>
+                      <h2>Attendance history</h2>
                     </div>
-                    <div className="fitness-progress-ring" aria-label={`${pct}% completed`}>
-                      <svg viewBox="0 0 64 64">
-                        <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(234 241 251 / 10%)" strokeWidth="6" />
-                        <circle
-                          cx="32"
-                          cy="32"
-                          r="26"
-                          fill="none"
-                          stroke="#22C55E"
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                          strokeDasharray={circ}
-                          strokeDashoffset={offset}
-                          style={{ transition: 'stroke-dashoffset 320ms ease' }}
-                        />
-                      </svg>
-                      <span>{pct}%</span>
-                    </div>
+                    <CalendarDays size={17} aria-hidden="true" />
                   </div>
-                  <div className="fitness-checklist">
-                    {items.map((item) => {
-                      const done = completedExercises.includes(item)
-                      return (
-                        <label className={`fitness-check-item${done ? ' is-done' : ''}`} key={item}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <input
-                              checked={done}
-                              onChange={() => toggleExercise(item)}
-                              type="checkbox"
-                            />
-                            <span style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--color-secondary)' : 'var(--color-cream)', fontSize: 12 }}>
-                              {item}
-                            </span>
-                          </span>
-                        </label>
-                      )
-                    })}
-                  </div>
-                  {fitnessPlan.diet_notes && (
-                    <div className="data-notice" style={{ margin: 0 }}>
-                      <strong>Diet & Nutrition</strong>
-                      <span>{fitnessPlan.diet_notes}</span>
+                  {attendanceError && (
+                    <div className="data-notice data-notice-error" role="alert">
+                      <strong>Attendance history could not be loaded.</strong>
+                      <span>{attendanceError}</span>
                     </div>
                   )}
-                  {fitnessPlan.coach_tip && (
-                    <p className="welcome-subtitle" style={{ margin: 0 }}>
-                      Coach tip: {fitnessPlan.coach_tip}
-                    </p>
-                  )}
-                </section>
-              )
-            })()}
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
-              <ProgressTracker supabase={supabase} memberId={member.id} />
-              <StreakLeaderboard supabase={supabase} limit={6} />
-            </div>
-
-            <form className="panel member-portal-security" onSubmit={updatePassword}>
-              <div>
-                <p className="panel-kicker">Account security</p>
-                <h2>Set or change your password</h2>
-                <p>
-                  After opening your invitation email, choose a password here to use at future sign-ins.
-                </p>
-              </div>
-              <div className="member-portal-password-fields">
-                <label className="form-field">
-                  <span>New password</span>
-                  <input
-                    autoComplete="new-password"
-                    minLength={8}
-                    onChange={(event) => setNewPassword(event.target.value)}
-                    required
-                    type="password"
-                    value={newPassword}
-                  />
-                </label>
-                <label className="form-field">
-                  <span>Confirm password</span>
-                  <input
-                    autoComplete="new-password"
-                    minLength={8}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    required
-                    type="password"
-                    value={confirmPassword}
-                  />
-                </label>
-                <button
-                  className="primary-button"
-                  disabled={passwordState === 'saving'}
-                  type="submit"
-                >
-                  {passwordState === 'saving' ? 'Saving…' : 'Update password'}
-                </button>
-              </div>
-              {passwordError && <p className="form-error member-portal-password-notice" role="alert">{passwordError}</p>}
-              {passwordMessage && <p className="member-portal-password-success" role="status">{passwordMessage}</p>}
-            </form>
-
-            <section className="member-portal-history" aria-label="Attendance and payment history">
-              <article className="panel member-history-panel">
-                <div className="member-history-heading">
-                  <div>
-                    <p className="panel-kicker">Check-ins</p>
-                    <h2>Attendance history</h2>
-                  </div>
-                  <CalendarDays size={17} aria-hidden="true" />
-                </div>
-                {attendanceError && (
-                  <div className="data-notice data-notice-error" role="alert">
-                    <strong>Attendance history could not be loaded.</strong>
-                    <span>{attendanceError}</span>
-                  </div>
-                )}
-                <div className="members-table-wrap">
-                  <table className="members-table member-history-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Attendance</th>
-                        <th scope="col">In Time</th>
-                        <th scope="col">Out Time</th>
-                        <th scope="col">Duration</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {attendance.map((record) => {
-                        const punchStatus = getAttendancePunchStatus(record)
-                        return (
-                          <tr key={record.attendance_date}>
-                            <td>{formatDate(record.attendance_date)}</td>
-                            <td>
-                              <div className="attendance-status-stack">
-                                <span className={`member-history-status history-${record.status}`}>
-                                  {record.status === 'present' ? 'Present' : 'Absent'}
-                                </span>
-                                {punchStatus && (
-                                  <span className={`attendance-punch-badge ${punchStatus}`}>
-                                    {punchStatus === 'punched-out' ? 'Punched Out' : 'Punched In'}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                            <td>{formatAttendanceTime(record.check_in_at)}</td>
-                            <td>{formatAttendanceTime(record.check_out_at)}</td>
-                            <td>{formatDurationMinutes(getAttendanceDurationMinutes(
-                              record.check_in_at,
-                              record.check_out_at,
-                            ))}</td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {!attendanceError && attendance.length === 0 && (
-                  <p className="table-message">No attendance has been recorded yet.</p>
-                )}
-              </article>
-
-              <article className="panel member-history-panel">
-                <div className="member-history-heading">
-                  <div>
-                    <p className="panel-kicker">Receipts</p>
-                    <h2>Payment history</h2>
-                  </div>
-                  <Receipt size={17} aria-hidden="true" />
-                </div>
-                {paymentError && (
-                  <div className="data-notice data-notice-error" role="alert">
-                    <strong>Payment history could not be loaded.</strong>
-                    <span>{paymentError}</span>
-                  </div>
-                )}
-                <div className="members-table-wrap">
-                  <table className="members-table member-history-table member-payment-history">
-                    <thead>
-                      <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Receipt</th>
-                        <th scope="col">Method</th>
-                        <th scope="col">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {payments.map((payment) => (
-                        <tr key={payment.receipt_number}>
-                          <td>{formatDate(payment.payment_date)}</td>
-                          <td>{payment.receipt_number}</td>
-                          <td>{paymentMethodLabel(payment.method)}</td>
-                          <td className="table-fee">{formatCurrency(payment.amount)}</td>
+                  <div className="members-table-wrap">
+                    <table className="members-table member-history-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Date</th>
+                          <th scope="col">Status</th>
+                          <th scope="col">In Time</th>
+                          <th scope="col">Out Time</th>
+                          <th scope="col">Duration</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!paymentError && payments.length === 0 && (
-                  <p className="table-message">No payments have been recorded yet.</p>
+                      </thead>
+                      <tbody>
+                        {attendance.map((record) => {
+                          const punchStatus = getAttendancePunchStatus(record)
+                          return (
+                            <tr key={record.attendance_date}>
+                              <td>{formatDate(record.attendance_date)}</td>
+                              <td>
+                                <div className="attendance-status-stack">
+                                  <span className={`member-history-status history-${record.status}`}>
+                                    {record.status === 'present' ? 'Present' : 'Absent'}
+                                  </span>
+                                  {punchStatus && (
+                                    <span className={`attendance-punch-badge ${punchStatus}`}>
+                                      {punchStatus === 'punched-out' ? 'Punched Out' : 'Punched In'}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td>{formatAttendanceTime(record.check_in_at)}</td>
+                              <td>{formatAttendanceTime(record.check_out_at)}</td>
+                              <td>{formatDurationMinutes(getAttendanceDurationMinutes(
+                                record.check_in_at,
+                                record.check_out_at,
+                              ))}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!attendanceError && attendance.length === 0 && (
+                    <p className="table-message">No attendance has been recorded yet.</p>
+                  )}
+                </article>
+                <StreakLeaderboard supabase={supabase} limit={5} />
+              </div>
+            )}
+
+            {activeTab === 'payments' && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                {balanceDue > 0 && (
+                  <section className="member-portal-pay-panel" aria-labelledby="member-pay-heading">
+                    <div className="member-portal-pay-head">
+                      <div>
+                        <p className="panel-kicker">Pay online · GPay / UPI</p>
+                        <h2 id="member-pay-heading">Clear your pending membership fee</h2>
+                      </div>
+                      <strong className="member-portal-pay-due">{formatCurrency(balanceDue)}</strong>
+                    </div>
+
+                    {hasRazorpay && (
+                      <div className="member-portal-razorpay-box">
+                        <div>
+                          <strong>Instant Auto-Verified GPay / UPI</strong>
+                          <small>Payment records automatically right after checkout.</small>
+                        </div>
+                        <button
+                          className="primary-button"
+                          disabled={payBusy}
+                          onClick={payDueWithRazorpay}
+                          type="button"
+                        >
+                          <Zap size={14} aria-hidden="true" />
+                          {payBusy ? 'Opening GPay…' : `Pay ${formatCurrency(balanceDue)}`}
+                        </button>
+                      </div>
+                    )}
+
+                    {payError && (
+                      <div className="data-notice data-notice-error" role="alert"><strong>{payError}</strong></div>
+                    )}
+                    {payMessage && (
+                      <div className="data-notice settings-success" role="status">
+                        <strong>{payMessage}</strong>
+                        <button className="secondary-button" onClick={reloadPortal} type="button">
+                          <RefreshCw size={12} aria-hidden="true" />
+                          Refresh status
+                        </button>
+                      </div>
+                    )}
+
+                    <UpiQrCard
+                      amount={balanceDue}
+                      heading={`Scan UPI QR to pay ${formatCurrency(balanceDue)}`}
+                      note={`Gym Roll ${member.roll_number}`}
+                      payeeName={upiSettings?.upi_payee_name}
+                      subtitle="Scan with GPay, PhonePe, or Paytm."
+                      upiId={upiSettings?.upi_id}
+                    />
+                  </section>
                 )}
-              </article>
-            </section>
+
+                <article className="panel member-history-panel">
+                  <div className="member-history-heading">
+                    <div>
+                      <p className="panel-kicker">Receipts</p>
+                      <h2>Payment history</h2>
+                    </div>
+                    <Receipt size={17} aria-hidden="true" />
+                  </div>
+                  {paymentError && (
+                    <div className="data-notice data-notice-error" role="alert">
+                      <strong>Payment history could not be loaded.</strong>
+                      <span>{paymentError}</span>
+                    </div>
+                  )}
+                  <div className="members-table-wrap">
+                    <table className="members-table member-history-table member-payment-history">
+                      <thead>
+                        <tr>
+                          <th scope="col">Date</th>
+                          <th scope="col">Receipt</th>
+                          <th scope="col">Method</th>
+                          <th scope="col">Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {payments.map((payment) => (
+                          <tr key={payment.receipt_number}>
+                            <td>{formatDate(payment.payment_date)}</td>
+                            <td>{payment.receipt_number}</td>
+                            <td>{paymentMethodLabel(payment.method)}</td>
+                            <td className="table-fee">{formatCurrency(payment.amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!paymentError && payments.length === 0 && (
+                    <p className="table-message">No payments have been recorded yet.</p>
+                  )}
+                </article>
+              </div>
+            )}
+
+            {activeTab === 'fitness' && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                {fitnessPlan && Array.isArray(fitnessPlan.workout_days) && fitnessPlan.workout_days.length > 0 ? (() => {
+                  const items = fitnessPlan.workout_days
+                  const doneCount = items.filter((item) => completedExercises.includes(item)).length
+                  const pct = Math.round((doneCount / items.length) * 100)
+                  const circ = 2 * Math.PI * 26
+                  const offset = circ - (pct / 100) * circ
+                  return (
+                    <section className="panel" aria-labelledby="workout-heading" style={{ display: 'grid', gap: 14 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                        <div>
+                          <p className="panel-kicker">{fitnessPlan.goal} · {fitnessPlan.split_name}</p>
+                          <h2 id="workout-heading" style={{ margin: 0 }}>Today&apos;s Workout Checklist</h2>
+                        </div>
+                        <div className="fitness-progress-ring" aria-label={`${pct}% completed`}>
+                          <svg viewBox="0 0 64 64">
+                            <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(234 241 251 / 10%)" strokeWidth="6" />
+                            <circle
+                              cx="32"
+                              cy="32"
+                              r="26"
+                              fill="none"
+                              stroke="#22C55E"
+                              strokeWidth="6"
+                              strokeLinecap="round"
+                              strokeDasharray={circ}
+                              strokeDashoffset={offset}
+                              style={{ transition: 'stroke-dashoffset 320ms ease' }}
+                            />
+                          </svg>
+                          <span>{pct}%</span>
+                        </div>
+                      </div>
+                      <div className="fitness-checklist">
+                        {items.map((item) => {
+                          const done = completedExercises.includes(item)
+                          return (
+                            <label className={`fitness-check-item${done ? ' is-done' : ''}`} key={item}>
+                              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <input
+                                  checked={done}
+                                  onChange={() => toggleExercise(item)}
+                                  type="checkbox"
+                                />
+                                <span style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--color-secondary)' : 'var(--color-cream)', fontSize: 12 }}>
+                                  {item}
+                                </span>
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                      {fitnessPlan.diet_notes && (
+                        <div className="data-notice" style={{ margin: 0 }}>
+                          <strong>Diet & Nutrition</strong>
+                          <span>{fitnessPlan.diet_notes}</span>
+                        </div>
+                      )}
+                      {fitnessPlan.coach_tip && (
+                        <p className="welcome-subtitle" style={{ margin: 0 }}>
+                          Coach tip: {fitnessPlan.coach_tip}
+                        </p>
+                      )}
+                    </section>
+                  )
+                })() : (
+                  <section className="panel">
+                    <p className="table-message">No workout plan assigned yet. Ask your coach to set one up.</p>
+                  </section>
+                )}
+
+                <ProgressTracker supabase={supabase} memberId={member.id} />
+              </div>
+            )}
 
             <p className="member-portal-footnote">
               <UserRound size={13} aria-hidden="true" />
-              This account can only view the member record linked to its login.
+              This private portal shows only your own gym records.
             </p>
           </>
         )}
       </main>
+
+      {showPasswordModal && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowPasswordModal(false)
+          }}
+        >
+          <section className="member-dialog" role="dialog" aria-modal="true" aria-labelledby="member-pw-title" style={{ maxWidth: 420 }}>
+            <div className="dialog-heading">
+              <div>
+                <p className="panel-kicker">Account security</p>
+                <h2 id="member-pw-title">Change password</h2>
+              </div>
+              <button aria-label="Close" className="icon-button" onClick={() => setShowPasswordModal(false)} type="button">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <form className="auth-form" onSubmit={updatePassword}>
+              <label className="form-field">
+                <span>New password</span>
+                <input
+                  autoComplete="new-password"
+                  minLength={8}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  required
+                  type="password"
+                  value={newPassword}
+                />
+              </label>
+              <label className="form-field">
+                <span>Confirm password</span>
+                <input
+                  autoComplete="new-password"
+                  minLength={8}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  required
+                  type="password"
+                  value={confirmPassword}
+                />
+              </label>
+              {passwordError && <p className="form-error" role="alert">{passwordError}</p>}
+              {passwordMessage && <p className="member-portal-password-success" role="status">{passwordMessage}</p>}
+              <div className="dialog-actions">
+                <button className="secondary-button" onClick={() => setShowPasswordModal(false)} type="button">Close</button>
+                <button className="primary-button" disabled={passwordState === 'saving'} type="submit">
+                  {passwordState === 'saving' ? 'Saving…' : 'Update password'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

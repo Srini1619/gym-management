@@ -8,9 +8,14 @@ const COPY_BY_KIND = {
     subtitle: 'Preparing your registration…',
   },
   login: {
-    kicker: 'SECURE ACCESS',
-    title: 'ACCESS PORTAL',
-    subtitle: 'Opening sign-in…',
+    kicker: 'ADMIN ACCESS',
+    title: 'ADMIN PORTAL',
+    subtitle: 'Opening admin sign-in…',
+  },
+  'member-login': {
+    kicker: 'MEMBER ACCESS',
+    title: 'MEMBER PORTAL',
+    subtitle: 'Opening your member space…',
   },
   checkin: {
     kicker: 'ATTENDANCE KIOSK',
