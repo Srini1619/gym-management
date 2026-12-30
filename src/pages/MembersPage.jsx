@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Edit3, Mail, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
+import { Copy, Edit3, Link2, Mail, MessageCircle, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
 import {
   addDays,
   addMonths,
@@ -523,6 +523,9 @@ export default function MembersPage({
   const [portalError, setPortalError] = useState('')
   const [portalMessage, setPortalMessage] = useState('')
   const [invitingMemberId, setInvitingMemberId] = useState(null)
+  const [linkBusyId, setLinkBusyId] = useState(null)
+  const [activationModal, setActivationModal] = useState(null)
+  const [linkCopied, setLinkCopied] = useState(false)
   const [registrationNotice, setRegistrationNotice] = useState('')
   const today = localDateISO()
 
@@ -689,6 +692,53 @@ export default function MembersPage({
     }
   }
 
+  async function generateInstantActivationLink(member) {
+    if (!member.email) {
+      setPortalError(`${member.full_name} needs an email address to generate an activation link.`)
+      return
+    }
+    setPortalError('')
+    setPortalMessage('')
+    setLinkCopied(false)
+    setLinkBusyId(member.id)
+    try {
+      const { data, error } = await supabase.functions.invoke('generate-member-activation-link', {
+        body: {
+          memberId: member.id,
+          redirectTo: `${window.location.origin}/member-login`,
+        },
+      })
+      if (error || !data?.actionLink) {
+        throw new Error(data?.error || error?.message || 'Could not generate instant activation link.')
+      }
+      setPortalMemberIds((current) => new Set(current).add(member.id))
+      setActivationModal({
+        memberName: data.memberName || member.full_name,
+        email: data.email || member.email,
+        phoneNumber: data.phoneNumber || member.phone_number,
+        actionLink: data.actionLink,
+        linkType: data.linkType,
+      })
+    } catch (error) {
+      setPortalError(
+        error instanceof Error ? error.message : 'Could not generate activation link.',
+      )
+    } finally {
+      setLinkBusyId(null)
+    }
+  }
+
+  async function copyActivationLink() {
+    if (!activationModal?.actionLink) return
+    try {
+      await navigator.clipboard.writeText(activationModal.actionLink)
+      setLinkCopied(true)
+      setTimeout(() => setLinkCopied(false), 2000)
+    } catch {
+      window.prompt('Copy activation link:', activationModal.actionLink)
+    }
+  }
+
   return (
     <div className="dashboard-content members-page">
       <section className="welcome-row members-welcome" aria-labelledby="members-heading">
@@ -837,12 +887,22 @@ export default function MembersPage({
                             type="button"
                             aria-label={`Invite ${member.full_name} to the member portal`}
                             disabled={invitingMemberId === member.id || !member.email}
-                            title={member.email ? 'Send member portal invitation' : 'Add an email address before inviting'}
+                            title={member.email ? 'Send member portal invitation email' : 'Add an email address before inviting'}
                             onClick={() => inviteToPortal(member)}
                           >
                             <Mail size={15} aria-hidden="true" />
                           </button>
                         )}
+                        <button
+                          className="icon-button"
+                          type="button"
+                          aria-label={`Instant activation link for ${member.full_name}`}
+                          disabled={linkBusyId === member.id || !member.email}
+                          title={member.email ? 'Instant activation / password link for WhatsApp' : 'Add an email address first'}
+                          onClick={() => generateInstantActivationLink(member)}
+                        >
+                          <Link2 size={15} aria-hidden="true" />
+                        </button>
                         <button
                           className="icon-button"
                           type="button"
@@ -916,6 +976,69 @@ export default function MembersPage({
           renewal={Boolean(renewalMember)}
           supabase={supabase}
         />
+      )}
+
+      {activationModal && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setActivationModal(null)
+          }}
+        >
+          <section
+            aria-labelledby="activation-link-heading"
+            aria-modal="true"
+            className="member-dialog"
+            role="dialog"
+            style={{ maxWidth: 500 }}
+          >
+            <div className="dialog-heading">
+              <div>
+                <p className="panel-kicker">Instant Member Access (No email wait)</p>
+                <h2 id="activation-link-heading">{activationModal.memberName}</h2>
+                <p className="welcome-subtitle" style={{ margin: '4px 0 0', fontSize: 11 }}>
+                  {activationModal.email} · {activationModal.linkType === 'invite' ? 'First-time activation' : 'Password reset'}
+                </p>
+              </div>
+              <button
+                aria-label="Close"
+                className="icon-button"
+                onClick={() => setActivationModal(null)}
+                type="button"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <label className="form-field" style={{ marginTop: 10 }}>
+              <span>One-time activation link</span>
+              <input
+                readOnly
+                value={activationModal.actionLink}
+                onFocus={(event) => event.target.select()}
+              />
+            </label>
+            <p className="welcome-subtitle" style={{ fontSize: 10, margin: '8px 0 14px' }}>
+              Opening this link verifies the member immediately and lets them create their password. Share only with this member.
+            </p>
+            <div className="dialog-actions">
+              <button className="secondary-button" onClick={copyActivationLink} type="button">
+                <Copy size={14} aria-hidden="true" />
+                {linkCopied ? 'Copied!' : 'Copy link'}
+              </button>
+              <a
+                className="primary-button"
+                href={`https://wa.me/${normalizeWhatsAppApiPhone(activationModal.phoneNumber)}?text=${encodeURIComponent(
+                  `Hi ${activationModal.memberName}, welcome to GYM Management! Tap this private link to activate your Member Portal and create your password:\n${activationModal.actionLink}`,
+                )}`}
+                rel="noreferrer"
+                target="_blank"
+              >
+                <MessageCircle size={14} aria-hidden="true" />
+                Send on WhatsApp
+              </a>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   )
