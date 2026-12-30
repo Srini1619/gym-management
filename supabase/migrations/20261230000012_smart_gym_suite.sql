@@ -8,7 +8,7 @@ alter table public.gym_public_settings
     check (gym_capacity between 1 and 2000);
 
 revoke all on public.gym_public_settings from anon;
-grant select (upi_id, upi_payee_name, razorpay_enabled, razorpay_key_id, gym_capacity)
+grant select (id, upi_id, upi_payee_name, razorpay_enabled, razorpay_key_id, gym_capacity)
   on public.gym_public_settings to anon;
 grant select, insert, update on public.gym_public_settings to authenticated;
 

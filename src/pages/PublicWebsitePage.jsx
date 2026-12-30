@@ -616,8 +616,8 @@ export default function PublicWebsitePage({ supabase }) {
         </a>
         <span>Strength is built, one session at a time.</span>
         <div>
-          <a href="/login?mode=admin">Admin login</a>
-          <a href="/login?mode=member">Member login</a>
+          <a href="/login">Admin login</a>
+          <a href="/member-login">Member login</a>
         </div>
       </footer>
     </div>
