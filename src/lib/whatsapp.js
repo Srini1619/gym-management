@@ -74,6 +74,14 @@ export function getInvoiceDurationDays(startDate, endDate) {
   return Math.floor((end - start) / 86_400_000) + 1
 }
 
+export function buildGymWelcomeParams(memberName, planName) {
+  const params = [memberName, planName].map((value) => String(value ?? '').trim())
+  if (params.some((value) => !value)) {
+    throw new Error('Welcome message details are incomplete.')
+  }
+  return params
+}
+
 export function buildGymInvoiceParams(invoice, origin) {
   const member = invoice?.member
   if (!member?.id || !member.roll_number || !member.full_name || !origin) {

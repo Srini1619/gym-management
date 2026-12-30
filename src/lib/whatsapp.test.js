@@ -1,12 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  buildGymWelcomeParams,
   buildGymInvoiceParams,
   formatInvoiceCurrency,
   getInvoiceDurationDays,
   isWhatsAppSendSuccessful,
   whatsappFunctionErrorMessage,
 } from './whatsapp.js'
+
+test('builds the two approved gym welcome template parameters', () => {
+  assert.deepEqual(buildGymWelcomeParams(' Asha Rao ', ' Monthly '), ['Asha Rao', 'Monthly'])
+  assert.throws(() => buildGymWelcomeParams('Asha Rao', ''), /details are incomplete/)
+})
 
 test('builds the approved ten-field gym invoice template parameters', () => {
   const params = buildGymInvoiceParams({

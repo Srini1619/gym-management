@@ -111,9 +111,8 @@ plan records. It does not alter existing member, attendance, or payment rows.
   member records.
 - Admin Registration QR preview, saved public HTTPS URL, PNG download, and a
   print-ready Black + Gold reception poster.
-- WhatsApp registration-confirmation and enrollment-welcome messages, with
-  server-side credentials, one notification per inquiry, and a limit of three
-  registration messages per phone number per hour.
+- WhatsApp welcome and invoice templates, plus scheduled membership-expiry
+  reminders with server-side credentials and daily duplicate prevention.
 - Anonymous daily attendance check-in through a restricted security-definer
   RPC; public clients cannot query member or attendance tables, change dates,
   or submit absent records.
@@ -180,13 +179,12 @@ Never put WhatsApp credentials, the Supabase service-role key, or other
 privileged secrets in `.env.local`, a `VITE_` variable, or frontend code. The
 Admin WhatsApp page, member approval flow, and payment recording flow invoke
 the separately deployed `send-whatsapp` function with a digits-only phone,
-`gym_invoice`, `en`, and ten invoice parameters. `/join` continues to send its
-`hello_world` registration confirmation because it creates an inquiry, not a
-member invoice. This checkout does not include the deployed function's source.
+`gym_invoice`, `en`, and ten invoice parameters. `/join` sends `gym_welcome` in
+`en` with the member name and preferred plan. This checkout does not include
+the deployed `send-whatsapp` function's source.
 The legacy
 `send-whatsapp-notification` and `send-registration-confirmation` functions
 remain in the repository but are no longer invoked by the frontend.
-Automatic scheduled expiry reminders are not configured by this implementation.
 
 ## Public gym website
 
@@ -205,8 +203,9 @@ or inquiry records.
 The QR self-registration route is `/join`. Anonymous visitors can insert only
 inquiry fields through the existing RLS policy; they cannot read inquiries or
 write to `members`. After saving a consented inquiry, the form invokes
-`send-whatsapp` with the `hello_world` template. WhatsApp errors are logged in
-the browser console and do not prevent the registration confirmation. Admins
+`send-whatsapp` with `gym_welcome`, language `en`, and
+`[memberName, planName]`. WhatsApp errors are logged in the browser console
+and do not prevent the registration confirmation. Admins
 can review requests under **Inquiries**.
 **Approve & enroll** uses the existing member form, then requests the
 `gym_invoice` WhatsApp template after the member and approval are saved.
@@ -230,6 +229,72 @@ returns one member's invoice fields and recent payments only; anonymous users
 do not receive direct read access to the members, plans, or payments tables.
 Treat the UUID URL as a shareable bearer link. The invoice page's **Download
 PDF** button opens the browser print dialog.
+
+## Scheduled membership expiry reminders
+
+The `send-expiry-reminders` Edge Function sends the approved `gym_expiry`
+WhatsApp template in language `en`, with these five body parameters:
+`[memberName, planName, memberId, endDate, pendingDue]`. `memberId` is the
+member's roll number. Pending due is calculated for the member's current plan
+period from recorded payments. Members whose end date is today or earlier are
+notified at most once per day; overdue memberships will receive another
+reminder on a later day until renewed or updated.
+The function requires a high-entropy `x-cron-secret` header and does not accept
+browser or member requests.
+
+1. Deploy the function from the project folder:
+
+   ```powershell
+   supabase functions deploy send-expiry-reminders --no-verify-jwt
+   ```
+
+2. Configure the WhatsApp credentials and a fresh, random cron secret in
+   Supabase **Edge Function Secrets**. Use the same cron secret in the Vault
+   step below. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to
+   Edge Functions by Supabase.
+
+   ```powershell
+   supabase secrets set `
+     WHATSAPP_TOKEN="YOUR_SERVER_SIDE_CLOUD_API_TOKEN" `
+     WHATSAPP_PHONE_NUMBER_ID="YOUR_WHATSAPP_PHONE_NUMBER_ID" `
+     EXPIRY_REMINDER_CRON_SECRET="YOUR_LONG_RANDOM_SECRET"
+   ```
+
+3. If Vault is not enabled yet, enable the Vault extension from
+   **Database → Extensions**. Then, in the Supabase SQL Editor, create Vault
+   secrets named `project_url` and
+   `expiry_reminder_cron_secret`. The project URL is
+   `https://<project-ref>.supabase.co`; the second value must exactly match
+   `EXPIRY_REMINDER_CRON_SECRET`. For example:
+
+   ```sql
+   select vault.create_secret(
+     'https://<project-ref>.supabase.co',
+     'project_url'
+   );
+   select vault.create_secret(
+     '<same-long-random-secret-as-the-edge-function>',
+     'expiry_reminder_cron_secret'
+   );
+   ```
+
+   Keep these values out of source control and frontend environment variables.
+   The cron request uses only this limited-purpose secret, not the
+   service-role key.
+
+4. Run
+   `supabase/migrations/20261230000009_expiry_reminders.sql` in the SQL Editor
+   after migration `20261230000008_public_invoice.sql`. It enables `pg_cron`,
+   `pg_net`, and Vault as needed, adds a unique daily notification-log index,
+   and schedules the Edge Function for **03:30 UTC daily (09:00 IST)**. The
+   function records sent, failed, and pending notifications in the Admin
+   WhatsApp history. If WhatsApp credentials are missing, the attempt remains
+   pending and is eligible again the following day.
+
+The function sends Meta's template payload directly using
+`WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`; Meta must have an approved
+`gym_expiry` template with five matching body parameters in the order above.
+The WhatsApp API version is set to Graph API `v25.0` in the Edge Function.
 
 In **Admin → Registration QR**, save the deployed HTTPS site origin before
 printing a production poster. The QR points to that origin plus `/join`; local

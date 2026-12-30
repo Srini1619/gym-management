@@ -6,6 +6,7 @@ import {
   normalizeWhatsAppPhone,
   validateSelfRegistration,
 } from '../lib/selfRegistration'
+import { buildGymWelcomeParams, isWhatsAppSendSuccessful } from '../lib/whatsapp'
 import './SelfRegistration.css'
 
 function localDateISO() {
@@ -135,8 +136,9 @@ export default function SelfRegistrationPage({ supabase }) {
         const { data, error: whatsappError } = await supabase.functions.invoke('send-whatsapp', {
           body: {
             phone: normalizeWhatsAppApiPhone(phoneNumber),
-            templateName: 'hello_world',
-            languageCode: 'en_US',
+            templateName: 'gym_welcome',
+            languageCode: 'en',
+            params: buildGymWelcomeParams(fields.full_name, fields.preferred_plan),
           },
         })
         if (whatsappError) {
@@ -154,6 +156,9 @@ export default function SelfRegistrationPage({ supabase }) {
               ? data.message
               : 'The WhatsApp function did not confirm that the message was sent.',
           )
+        }
+        if (!isWhatsAppSendSuccessful(data)) {
+          throw new Error('The WhatsApp function returned an unconfirmed response.')
         }
       } catch (whatsappError) {
         console.error('WhatsApp confirmation failed after the registration request was saved:', whatsappError)
