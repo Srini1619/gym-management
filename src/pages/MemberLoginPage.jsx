@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowLeft, CheckCircle2, Dumbbell, KeyRound, MailCheck, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, KeyRound, MailCheck, ShieldCheck } from 'lucide-react'
+import GymLogo from '../components/GymLogo'
 import './MemberLogin.css'
 
 export default function MemberLoginPage({
@@ -115,7 +116,7 @@ export default function MemberLoginPage({
         </a>
 
         <div className="brand-lockup auth-brand">
-          <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
+          <GymLogo size={38} />
           <span className="brand-name">GYM<span> MANAGEMENT</span></span>
           <p>MEMBER PORTAL</p>
         </div>

@@ -1,0 +1,311 @@
+/* Proper, balanced Member Portal layout + native mobile bottom tab bar */
+.mp-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 68% 44% at 88% -8%, rgb(37 99 235 / 16%), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 8% 100%, rgb(59 130 246 / 9%), transparent 60%),
+    var(--color-canvas);
+}
+
+.mp-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px clamp(16px, 4vw, 36px);
+  border-bottom: 1px solid var(--color-rule);
+  background: rgb(12 17 27 / 86%);
+  backdrop-filter: blur(14px);
+}
+
+.mp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--color-cream);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.mp-brand-copy {
+  display: grid;
+  line-height: 1.1;
+}
+
+.mp-brand-copy strong {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--color-cream);
+}
+
+.mp-brand-copy strong span {
+  color: #60a5fa;
+}
+
+.mp-brand-copy small {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--color-secondary);
+  margin-top: 2px;
+}
+
+.mp-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.mp-topbar-actions .secondary-button {
+  min-height: 34px;
+  padding: 0 11px;
+  font-size: 11px;
+}
+
+.mp-content {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 22px clamp(16px, 4vw, 32px) 48px;
+  display: grid;
+  gap: 16px;
+}
+
+/* Header greeting bar */
+.mp-hero-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.mp-hero-row h1 {
+  margin: 0;
+  color: var(--color-cream);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mp-hero-row .welcome-subtitle {
+  margin: 4px 0 0;
+}
+
+.mp-roll-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgb(59 130 246 / 38%);
+  background: rgb(37 99 235 / 12%);
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mp-roll-pill strong {
+  color: var(--color-cream);
+}
+
+/* Desktop segmented pill navigation */
+.mp-nav-desktop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-sidebar);
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.mp-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--color-secondary);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.mp-nav-tab:hover {
+  color: var(--color-cream);
+  background: rgb(234 241 251 / 5%);
+}
+
+.mp-nav-tab.is-active {
+  color: var(--color-cream);
+  background: linear-gradient(145deg, #3b82f6, #2563eb);
+  box-shadow: 0 6px 18px rgb(37 99 235 / 32%);
+}
+
+/* Balanced My Pass grid */
+.mp-pass-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.mp-pass-grid > * {
+  height: 100%;
+}
+
+.mp-membership-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+}
+
+.mp-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mp-quick-tile {
+  display: grid;
+  gap: 3px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-panel);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.mp-quick-tile:hover {
+  border-color: rgb(59 130 246 / 45%);
+  transform: translateY(-2px);
+}
+
+.mp-quick-tile small {
+  color: var(--color-secondary);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mp-quick-tile strong {
+  color: var(--color-cream);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mp-quick-tile span {
+  color: #60a5fa;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+/* Stack spacing inside tabs */
+.mp-section-stack {
+  display: grid;
+  gap: 16px;
+}
+
+/* Mobile Bottom Native-App Tab Bar */
+.mp-nav-mobile {
+  display: none;
+}
+
+@media (max-width: 880px) {
+  .mp-pass-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .mp-nav-desktop {
+    display: none;
+  }
+
+  .mp-content {
+    padding-bottom: 92px;
+  }
+
+  .mp-topbar-actions .mp-btn-label {
+    display: none;
+  }
+
+  .mp-topbar-actions .secondary-button {
+    padding: 0 9px;
+  }
+
+  .mp-quick-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mp-quick-tile {
+    padding: 11px 10px;
+  }
+
+  .mp-quick-tile strong {
+    font-size: 22px;
+  }
+
+  .mp-nav-mobile {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    border-radius: 16px;
+    border: 1px solid rgb(59 130 246 / 26%);
+    background: rgb(12 17 27 / 92%);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 18px 46px rgb(2 6 16 / 68%);
+  }
+
+  .mp-mobile-tab {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 7px 2px;
+    border: 0;
+    border-radius: 11px;
+    color: var(--color-secondary);
+    background: transparent;
+    font-size: 9px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .mp-mobile-tab.is-active {
+    color: #eaf1fb;
+    background: linear-gradient(145deg, rgb(37 99 235 / 42%), rgb(37 99 235 / 18%));
+  }
+}

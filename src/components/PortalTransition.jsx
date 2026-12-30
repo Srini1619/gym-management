@@ -1,4 +1,4 @@
-import { Dumbbell } from 'lucide-react'
+import GymLogo from './GymLogo'
 import './PortalTransition.css'
 
 const COPY_BY_KIND = {
@@ -48,8 +48,8 @@ export default function PortalTransition({ phase, kind = 'join' }) {
         <span className="portal-shockwave" />
         <span className="portal-shockwave portal-shockwave-delayed" />
         <span className="portal-orbit" />
-        <span className="portal-emblem">
-          <Dumbbell size={28} strokeWidth={2.2} />
+        <span className="portal-emblem" style={{ background: 'transparent', border: 0, boxShadow: 'none' }}>
+          <GymLogo size={68} />
         </span>
         <div className="portal-copy">
           <span className="portal-kicker">{copy.kicker}</span>

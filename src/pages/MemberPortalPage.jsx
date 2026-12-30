@@ -3,7 +3,6 @@ import {
   Activity,
   CalendarDays,
   Clock3,
-  Dumbbell,
   KeyRound,
   LogIn,
   LogOut,
@@ -16,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react'
 import DigitalMemberCard from '../components/DigitalMemberCard'
+import GymLogo from '../components/GymLogo'
 import InstallAppButton from '../components/InstallAppButton'
 import LiveCrowdMeter from '../components/LiveCrowdMeter'
 import MemberProfileSection from '../components/MemberProfileSection'
@@ -46,6 +46,7 @@ import {
 import '../Modules.css'
 import './PaymentsPage.css'
 import './MemberLogin.css'
+import './MemberPortalLayout.css'
 
 const MEMBER_COLUMNS =
   'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status,photo_path'
@@ -461,14 +462,25 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
     )
   }
 
+  const portalTabs = [
+    { id: 'pass', label: 'My Pass', short: 'Pass', icon: UserRound },
+    { id: 'profile', label: `Profile (${attendanceStats.points} pts)`, short: 'Profile', icon: Sparkles },
+    { id: 'attendance', label: 'Attendance', short: 'Check-in', icon: CalendarDays },
+    { id: 'payments', label: balanceDue > 0 ? `Payments (${formatCurrency(balanceDue)})` : 'Payments', short: 'Pay', icon: WalletCards },
+    { id: 'fitness', label: 'Workout', short: 'Workout', icon: Activity },
+  ]
+
   return (
-    <div className="member-portal-shell">
-      <header className="member-portal-topbar">
-        <a className="member-portal-brand" href="/" aria-label="GYM Management member portal home">
-          <span className="brand-mark"><Dumbbell size={18} aria-hidden="true" /></span>
-          <span>GYM<span> MANAGEMENT</span><small>MEMBER PORTAL</small></span>
+    <div className="mp-shell">
+      <header className="mp-topbar">
+        <a className="mp-brand" href="/" aria-label="GYM Management member portal home">
+          <GymLogo size={36} />
+          <span className="mp-brand-copy">
+            <strong>GYM <span>CLUB</span></strong>
+            <small>MEMBER PORTAL</small>
+          </span>
         </a>
-        <div className="member-portal-topbar-actions">
+        <div className="mp-topbar-actions">
           <InstallAppButton label="Install" />
           <button
             className="secondary-button"
@@ -478,32 +490,36 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
               setShowPasswordModal(true)
             }}
             type="button"
+            aria-label="Change password"
           >
             <KeyRound size={14} aria-hidden="true" />
-            Password
+            <span className="mp-btn-label">Password</span>
           </button>
           <button
             className="secondary-button member-portal-signout"
             type="button"
             onClick={onSignOut}
+            aria-label="Sign out"
           >
             <LogOut size={14} aria-hidden="true" />
-            Sign out
+            <span className="mp-btn-label">Sign out</span>
           </button>
         </div>
       </header>
 
-      <main className="member-portal-content">
-        <section className="welcome-row member-portal-welcome" aria-labelledby="member-portal-heading">
+      <main className="mp-content">
+        <section className="mp-hero-row" aria-labelledby="member-portal-heading">
           <div>
             <p className="panel-kicker">Your gym space</p>
             <h1 id="member-portal-heading">
               {member ? `Hi, ${member.full_name.split(/\s+/)[0]}` : 'Member portal'}
             </h1>
-            <p className="welcome-subtitle">Pass, attendance, payments & workout — neat and simple.</p>
+            <p className="welcome-subtitle">
+              {member ? `${attendanceStats.rank.label} · ${attendanceStats.visitsThisMonth} visits this month` : 'Pass, attendance, payments & workout.'}
+            </p>
           </div>
           {member && (
-            <span className="member-portal-roll">
+            <span className="mp-roll-pill">
               Roll <strong>#{member.roll_number}</strong>
             </span>
           )}
@@ -519,18 +535,12 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
         {member && (
           <>
-            <nav className="member-portal-tabs" aria-label="Member portal sections">
-              {[
-                { id: 'pass', label: 'My Pass', icon: UserRound },
-                { id: 'profile', label: `Profile (${attendanceStats.points} pts)`, icon: Sparkles },
-                { id: 'attendance', label: 'Attendance', icon: CalendarDays },
-                { id: 'payments', label: balanceDue > 0 ? `Payments (${formatCurrency(balanceDue)})` : 'Payments', icon: WalletCards },
-                { id: 'fitness', label: 'Workout', icon: Activity },
-              ].map(({ id, label, icon: Icon }) => (
+            <nav className="mp-nav-desktop" aria-label="Member portal sections">
+              {portalTabs.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
-                  className={`member-portal-tab${activeTab === id ? ' is-active' : ''}`}
+                  className={`mp-nav-tab${activeTab === id ? ' is-active' : ''}`}
                   onClick={() => setActiveTab(id)}
                   aria-current={activeTab === id ? 'page' : undefined}
                 >
@@ -541,17 +551,11 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
             </nav>
 
             {activeTab === 'pass' && (
-              <div style={{ display: 'grid', gap: 14 }}>
+              <div className="mp-section-stack">
                 {renderPunchCard()}
-                <section
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                    gap: 14,
-                  }}
-                >
+                <section className="mp-pass-grid">
                   <DigitalMemberCard member={member} photoUrl={photoUrl} stats={attendanceStats} status={status} />
-                  <article className={`panel member-portal-membership status-panel-${status}`}>
+                  <article className={`panel mp-membership-card member-portal-membership status-panel-${status}`}>
                     <div className="member-portal-membership-heading">
                       <div>
                         <p className="panel-kicker">Membership</p>
@@ -573,7 +577,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                         </dd>
                       </div>
                     </dl>
-                    <p className="member-portal-renewal-copy">
+                    <p className="member-portal-renewal-copy" style={{ margin: 0 }}>
                       <Clock3 size={14} aria-hidden="true" />
                       {status === 'expired'
                         ? 'Expired — renew in Payments tab'
@@ -588,13 +592,31 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                         className="primary-button"
                         onClick={() => setActiveTab('payments')}
                         type="button"
-                        style={{ marginTop: 12, justifySelf: 'start' }}
+                        style={{ alignSelf: 'flex-start' }}
                       >
                         <Zap size={14} aria-hidden="true" />
                         Pay {formatCurrency(balanceDue)} via GPay / UPI
                       </button>
                     )}
                   </article>
+                </section>
+
+                <section className="mp-quick-strip" aria-label="Quick member stats">
+                  <button className="mp-quick-tile" onClick={() => setActiveTab('profile')} type="button">
+                    <small>Gym Points</small>
+                    <strong>{attendanceStats.points}</strong>
+                    <span>{attendanceStats.rank.label} →</span>
+                  </button>
+                  <button className="mp-quick-tile" onClick={() => setActiveTab('profile')} type="button">
+                    <small>This Month</small>
+                    <strong>{attendanceStats.visitsThisMonth}</strong>
+                    <span>days visited →</span>
+                  </button>
+                  <button className="mp-quick-tile" onClick={() => setActiveTab('attendance')} type="button">
+                    <small>Streak</small>
+                    <strong>{attendanceStats.currentStreak}d</strong>
+                    <span>{attendanceStats.badge.label} →</span>
+                  </button>
                 </section>
               </div>
             )}
@@ -916,6 +938,23 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           </>
         )}
       </main>
+
+      {member && (
+        <nav className="mp-nav-mobile" aria-label="Mobile member navigation">
+          {portalTabs.map(({ id, short, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`mp-mobile-tab${activeTab === id ? ' is-active' : ''}`}
+              onClick={() => setActiveTab(id)}
+              aria-current={activeTab === id ? 'page' : undefined}
+            >
+              <Icon size={17} aria-hidden="true" />
+              <span>{short}</span>
+            </button>
+          ))}
+        </nav>
+      )}
 
       {showPasswordModal && (
         <div

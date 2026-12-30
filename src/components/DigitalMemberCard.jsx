@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Award, Dumbbell, Flame } from 'lucide-react'
+import { Award, Flame } from 'lucide-react'
+import GymLogo from './GymLogo'
 import QRCode from 'qrcode'
 import { formatDate } from '../lib/membership'
 import './SmartGymSuite.css'
@@ -52,7 +53,7 @@ export default function DigitalMemberCard({ member, stats, status, photoUrl }) {
         <div className="digital-id-sheen" aria-hidden="true" />
         <div className="digital-id-top">
           <div className="digital-id-brand">
-            <span className="digital-id-logo"><Dumbbell size={15} aria-hidden="true" /></span>
+            <GymLogo size={32} />
             <div>
               <strong>GYM MANAGEMENT</strong>
               <small>DIGITAL MEMBER PASS</small>
