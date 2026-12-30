@@ -1,53 +1,45 @@
 import { useEffect, useState } from 'react'
-import { ClipboardCheck, Save } from 'lucide-react'
+import { CalendarDays, ClipboardCheck, Save } from 'lucide-react'
+import {
+  DEFAULT_PPL_EXERCISES,
+  PPL_DAYS_META,
+  isPplPlan,
+  normalizePplData,
+} from '../lib/workoutSchedule'
 import '../Modules.css'
 
-const PRESETS = [
-  {
-    name: 'Push / Pull / Legs',
-    goal: 'Muscle Gain',
-    exercises: [
-      'Bench Press — 4 x 8',
-      'Incline Dumbbell Press — 3 x 10',
-      'Shoulder Press — 3 x 10',
-      'Lateral Raises — 3 x 15',
-      'Tricep Rope Pushdown — 3 x 12',
-    ],
-    diet: 'High protein (1.6–2g/kg). Post-workout whey + eggs/paneer/chicken + rice & veggies. 3.5L water daily.',
-  },
-  {
-    name: 'Fat Loss Circuit',
-    goal: 'Fat Loss',
-    exercises: [
-      'Treadmill Incline Walk — 15 min',
-      'Goblet Squat — 3 x 15',
-      'Push-ups — 3 x 12',
-      'Lat Pulldown — 3 x 12',
-      'Plank Hold — 3 x 45 sec',
-    ],
-    diet: 'Calorie deficit (-400 kcal). Avoid sugary drinks, prioritize fiber & lean protein every meal.',
-  },
-  {
-    name: 'Full Body Strength',
-    goal: 'Strength',
-    exercises: [
-      'Barbell Squat — 4 x 6',
-      'Romanian Deadlift — 3 x 8',
-      'Barbell Row — 3 x 8',
-      'Overhead Press — 3 x 8',
-      'Hanging Knee Raises — 3 x 12',
-    ],
-    diet: 'Balanced carbs pre-workout, 30g protein within 2h post-workout, 7–8h sleep for recovery.',
-  },
+const PRESET_DIET = {
+  ppl: 'High protein (1.6–2g/kg). Post-workout whey + eggs/paneer/chicken + rice & veggies. 3.5L water daily.',
+  fat_loss: 'Calorie deficit (-400 kcal). Avoid sugary drinks, prioritize fiber & lean protein every meal.',
+  strength: 'Balanced carbs pre-workout, 30g protein within 2h post-workout, 7–8h sleep for recovery.',
+}
+
+const FAT_LOSS_CIRCUIT = [
+  'Treadmill Incline Walk — 15 min',
+  'Goblet Squat — 3 x 15',
+  'Push-ups — 3 x 12',
+  'Lat Pulldown — 3 x 12',
+  'Plank Hold — 3 x 45 sec',
 ]
+
+function parseLines(text) {
+  return String(text ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
 
 export default function FitnessPlansPage({ supabase, userId }) {
   const [members, setMembers] = useState([])
   const [selectedMemberId, setSelectedMemberId] = useState('')
+  const [planMode, setPlanMode] = useState('ppl')
   const [goal, setGoal] = useState('Muscle Gain')
-  const [splitName, setSplitName] = useState('Push / Pull / Legs')
-  const [exercisesText, setExercisesText] = useState(PRESETS[0].exercises.join('\n'))
-  const [dietNotes, setDietNotes] = useState(PRESETS[0].diet)
+  const [splitName, setSplitName] = useState('Push / Pull / Legs (Auto Schedule)')
+  const [pushText, setPushText] = useState(DEFAULT_PPL_EXERCISES.push.join('\n'))
+  const [pullText, setPullText] = useState(DEFAULT_PPL_EXERCISES.pull.join('\n'))
+  const [legsText, setLegsText] = useState(DEFAULT_PPL_EXERCISES.legs.join('\n'))
+  const [customText, setCustomText] = useState(FAT_LOSS_CIRCUIT.join('\n'))
+  const [dietNotes, setDietNotes] = useState(PRESET_DIET.ppl)
   const [coachTip, setCoachTip] = useState('Focus on controlled reps and progressive overload every week.')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -68,9 +60,7 @@ export default function FitnessPlansPage({ supabase, userId }) {
           return
         }
         setMembers(data ?? [])
-        if (data?.[0]) {
-          setSelectedMemberId(data[0].id)
-        }
+        if (data?.[0]) setSelectedMemberId(data[0].id)
       })
     return () => {
       cancelled = true
@@ -86,12 +76,25 @@ export default function FitnessPlansPage({ supabase, userId }) {
       .eq('member_id', selectedMemberId)
       .maybeSingle()
       .then(({ data }) => {
-        if (cancelled || !data) return
+        if (cancelled) return
+        if (!data) {
+          setPlanMode('ppl')
+          setPushText(DEFAULT_PPL_EXERCISES.push.join('\n'))
+          setPullText(DEFAULT_PPL_EXERCISES.pull.join('\n'))
+          setLegsText(DEFAULT_PPL_EXERCISES.legs.join('\n'))
+          return
+        }
         setGoal(data.goal || 'Muscle Gain')
-        setSplitName(data.split_name || 'Full Body')
-        const list = Array.isArray(data.workout_days) ? data.workout_days : []
-        if (list.length > 0) {
-          setExercisesText(list.join('\n'))
+        setSplitName(data.split_name || 'Push / Pull / Legs (Auto Schedule)')
+        if (isPplPlan(data.workout_days)) {
+          const ppl = normalizePplData(data.workout_days)
+          setPlanMode('ppl')
+          setPushText(ppl.push.join('\n'))
+          setPullText(ppl.pull.join('\n'))
+          setLegsText(ppl.legs.join('\n'))
+        } else if (Array.isArray(data.workout_days) && data.workout_days.length > 0) {
+          setPlanMode('custom')
+          setCustomText(data.workout_days.join('\n'))
         }
         setDietNotes(data.diet_notes || '')
         setCoachTip(data.coach_tip || '')
@@ -109,26 +112,36 @@ export default function FitnessPlansPage({ supabase, userId }) {
     setError('')
     setMessage('')
     try {
-      const items = exercisesText
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
+      const workoutPayload =
+        planMode === 'ppl'
+          ? {
+              mode: 'ppl',
+              push: parseLines(pushText),
+              pull: parseLines(pullText),
+              legs: parseLines(legsText),
+            }
+          : parseLines(customText)
+
       const { error: saveError } = await supabase
         .from('member_fitness_plans')
         .upsert({
           member_id: selectedMemberId,
           goal: goal.trim() || 'General Fitness',
-          split_name: splitName.trim() || 'Full Body',
-          workout_days: items,
+          split_name: splitName.trim() || 'Push / Pull / Legs',
+          workout_days: workoutPayload,
           diet_notes: dietNotes.trim() || null,
           coach_tip: coachTip.trim() || null,
           updated_by: userId || null,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'member_id' })
       if (saveError) throw new Error(saveError.message)
-      setMessage('Workout & diet plan assigned! Member can tick exercises live in Member Portal.')
+      setMessage(
+        planMode === 'ppl'
+          ? 'Auto Push / Pull / Legs assigned! Mon & Thu → Push · Tue & Fri → Pull · Wed & Sat → Legs · Sun → Rest.'
+          : 'Custom workout & diet plan assigned to member portal!',
+      )
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Apply migration 20261230000012_smart_gym_suite.sql first.')
+      setError(err instanceof Error ? err.message : 'Could not save workout plan.')
     } finally {
       setSaving(false)
     }
@@ -140,7 +153,9 @@ export default function FitnessPlansPage({ supabase, userId }) {
         <div>
           <p className="panel-kicker">Coaching suite</p>
           <h1>Workout & Diet Plans</h1>
-          <p className="welcome-subtitle">Assign daily workouts and nutrition guides straight to any Member Portal.</p>
+          <p className="welcome-subtitle">
+            Customize Push / Pull / Legs exercises — Member Portal auto-switches by weekday (IST)!
+          </p>
         </div>
       </section>
 
@@ -148,27 +163,59 @@ export default function FitnessPlansPage({ supabase, userId }) {
         <div className="settings-panel-heading">
           <span className="settings-panel-icon"><ClipboardCheck size={18} aria-hidden="true" /></span>
           <div>
-            <p className="panel-kicker">Quick templates</p>
-            <h2>Apply preset or customize</h2>
+            <p className="panel-kicker">Schedule mode</p>
+            <h2>Auto Push / Pull / Legs or Custom List</h2>
           </div>
         </div>
+
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          {PRESETS.map((preset) => (
-            <button
-              key={preset.name}
-              type="button"
-              className="secondary-button"
-              onClick={() => {
-                setSplitName(preset.name)
-                setGoal(preset.goal)
-                setExercisesText(preset.exercises.join('\n'))
-                setDietNotes(preset.diet)
-              }}
-            >
-              {preset.name}
-            </button>
-          ))}
+          <button
+            type="button"
+            className={planMode === 'ppl' ? 'primary-button' : 'secondary-button'}
+            onClick={() => {
+              setPlanMode('ppl')
+              setSplitName('Push / Pull / Legs (Auto Schedule)')
+              setGoal('Muscle Gain')
+              setDietNotes(PRESET_DIET.ppl)
+            }}
+          >
+            <CalendarDays size={14} aria-hidden="true" />
+            Auto PPL (Mon/Thu · Tue/Fri · Wed/Sat)
+          </button>
+          <button
+            type="button"
+            className={planMode === 'custom' ? 'primary-button' : 'secondary-button'}
+            onClick={() => {
+              setPlanMode('custom')
+              setSplitName('Fat Loss Circuit')
+              setGoal('Fat Loss')
+              setDietNotes(PRESET_DIET.fat_loss)
+            }}
+          >
+            Single Custom List
+          </button>
         </div>
+
+        {planMode === 'ppl' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, marginTop: 14 }}>
+            {PPL_DAYS_META.map((day) => (
+              <div
+                key={day.key}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 8,
+                  border: '1px solid rgb(59 130 246 / 32%)',
+                  background: 'rgb(37 99 235 / 8%)',
+                }}
+              >
+                <strong style={{ color: 'var(--color-cream)', fontSize: 12 }}>{day.label} — {day.days}</strong>
+                <small style={{ display: 'block', color: 'var(--color-secondary)', fontSize: 9, marginTop: 2 }}>
+                  {day.muscles}
+                </small>
+              </div>
+            ))}
+          </div>
+        )}
 
         {error && <div className="data-notice data-notice-error" style={{ marginTop: 12 }} role="alert"><strong>{error}</strong></div>}
         {message && <div className="data-notice settings-success" style={{ marginTop: 12 }} role="status"><strong>{message}</strong></div>}
@@ -190,13 +237,32 @@ export default function FitnessPlansPage({ supabase, userId }) {
             <input value={goal} onChange={(e) => setGoal(e.target.value)} required />
           </label>
           <label className="form-field">
-            <span>Workout Split Name</span>
+            <span>Split Title</span>
             <input value={splitName} onChange={(e) => setSplitName(e.target.value)} required />
           </label>
-          <label className="form-field form-field-wide">
-            <span>Today&apos;s Exercises (one per line — shown as interactive checklist)</span>
-            <textarea rows={6} value={exercisesText} onChange={(e) => setExercisesText(e.target.value)} />
-          </label>
+
+          {planMode === 'ppl' ? (
+            <>
+              <label className="form-field form-field-wide">
+                <span>PUSH Exercises — Auto shows on Monday & Thursday (one per line)</span>
+                <textarea rows={5} value={pushText} onChange={(e) => setPushText(e.target.value)} />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>PULL Exercises — Auto shows on Tuesday & Friday (one per line)</span>
+                <textarea rows={5} value={pullText} onChange={(e) => setPullText(e.target.value)} />
+              </label>
+              <label className="form-field form-field-wide">
+                <span>LEGS Exercises — Auto shows on Wednesday & Saturday (one per line)</span>
+                <textarea rows={5} value={legsText} onChange={(e) => setLegsText(e.target.value)} />
+              </label>
+            </>
+          ) : (
+            <label className="form-field form-field-wide">
+              <span>Exercises (one per line — shown as daily checklist)</span>
+              <textarea rows={6} value={customText} onChange={(e) => setCustomText(e.target.value)} />
+            </label>
+          )}
+
           <label className="form-field form-field-wide">
             <span>Diet & Nutrition Plan</span>
             <textarea rows={3} value={dietNotes} onChange={(e) => setDietNotes(e.target.value)} />
@@ -208,7 +274,7 @@ export default function FitnessPlansPage({ supabase, userId }) {
           <div className="dialog-actions form-field-wide">
             <button className="primary-button" disabled={saving || !selectedMemberId} type="submit">
               <Save size={14} aria-hidden="true" />
-              {saving ? 'Saving…' : 'Assign plan to member'}
+              {saving ? 'Saving…' : 'Assign schedule to member'}
             </button>
           </div>
         </form>

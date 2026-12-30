@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "test": "node --test src/lib/membership.test.js src/lib/attendance.test.js src/lib/attendanceRealtime.test.js src/lib/payments.test.js src/lib/memberImport.test.js src/lib/excelWorkbook.test.js src/lib/inquiries.test.js src/lib/selfRegistration.test.js src/lib/whatsapp.test.js src/lib/publicCheckIn.test.js src/lib/upi.test.js src/lib/streaks.test.js src/lib/fitnessCalc.test.js",
+    "test": "node --test src/lib/membership.test.js src/lib/attendance.test.js src/lib/attendanceRealtime.test.js src/lib/payments.test.js src/lib/memberImport.test.js src/lib/excelWorkbook.test.js src/lib/inquiries.test.js src/lib/selfRegistration.test.js src/lib/whatsapp.test.js src/lib/publicCheckIn.test.js src/lib/upi.test.js src/lib/streaks.test.js src/lib/fitnessCalc.test.js src/lib/workoutSchedule.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

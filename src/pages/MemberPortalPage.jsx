@@ -32,6 +32,12 @@ import {
 } from '../lib/attendance'
 import { calculateAttendanceStats } from '../lib/streaks'
 import { loadRazorpayCheckoutScript } from '../lib/upi'
+import {
+  PPL_DAYS_META,
+  getDayNameInIST,
+  getTodayWorkoutForPlan,
+  isPplPlan,
+} from '../lib/workoutSchedule'
 import '../Modules.css'
 import './PaymentsPage.css'
 import './MemberLogin.css'
@@ -85,6 +91,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   const [payMessage, setPayMessage] = useState('')
   const [payError, setPayError] = useState('')
   const [fitnessPlan, setFitnessPlan] = useState(null)
+  const [selectedPplDay, setSelectedPplDay] = useState(null)
   const [completedExercises, setCompletedExercises] = useState([])
   const [refreshKey, setRefreshKey] = useState(0)
   const [showPasswordModal, setShowPasswordModal] = useState(false)
@@ -629,57 +636,110 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
 
             {activeTab === 'fitness' && (
               <div style={{ display: 'grid', gap: 14 }}>
-                {fitnessPlan && Array.isArray(fitnessPlan.workout_days) && fitnessPlan.workout_days.length > 0 ? (() => {
-                  const items = fitnessPlan.workout_days
-                  const doneCount = items.filter((item) => completedExercises.includes(item)).length
-                  const pct = Math.round((doneCount / items.length) * 100)
+                {fitnessPlan && (isPplPlan(fitnessPlan.workout_days) || (Array.isArray(fitnessPlan.workout_days) && fitnessPlan.workout_days.length > 0)) ? (() => {
+                  const todayWorkout = getTodayWorkoutForPlan(fitnessPlan.workout_days)
+                  const activeKey = todayWorkout.isPpl
+                    ? (selectedPplDay || todayWorkout.dayKey)
+                    : 'custom'
+                  const activeMeta = PPL_DAYS_META.find((d) => d.key === activeKey)
+                  const items = todayWorkout.isPpl
+                    ? (activeKey === 'rest' ? [] : (Array.isArray(fitnessPlan.workout_days[activeKey]) ? fitnessPlan.workout_days[activeKey] : []))
+                    : todayWorkout.exercises
+                  const headingLabel = todayWorkout.isPpl
+                    ? (activeKey === 'rest' ? 'Rest & Recovery' : `${activeMeta?.label ?? ''} Day`)
+                    : todayWorkout.label
+                  const musclesLabel = todayWorkout.isPpl
+                    ? (activeKey === 'rest' ? 'Active walk · Mobility · Stretch' : activeMeta?.muscles ?? '')
+                    : ''
+                  const isToday = !todayWorkout.isPpl || activeKey === todayWorkout.dayKey
+                  const doneCount = items.filter((item) => completedExercises.includes(`${activeKey}:${item}`)).length
+                  const pct = items.length > 0 ? Math.round((doneCount / items.length) * 100) : 100
                   const circ = 2 * Math.PI * 26
                   const offset = circ - (pct / 100) * circ
                   return (
                     <section className="panel" aria-labelledby="workout-heading" style={{ display: 'grid', gap: 14 }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                         <div>
-                          <p className="panel-kicker">{fitnessPlan.goal} · {fitnessPlan.split_name}</p>
-                          <h2 id="workout-heading" style={{ margin: 0 }}>Today&apos;s Workout Checklist</h2>
+                          <p className="panel-kicker">
+                            {getDayNameInIST()} · {isToday ? 'Auto-Selected Today' : 'Preview'} · {fitnessPlan.goal}
+                          </p>
+                          <h2 id="workout-heading" style={{ margin: 0 }}>{headingLabel}</h2>
+                          {musclesLabel && (
+                            <p className="welcome-subtitle" style={{ margin: '3px 0 0', fontSize: 11 }}>{musclesLabel}</p>
+                          )}
                         </div>
-                        <div className="fitness-progress-ring" aria-label={`${pct}% completed`}>
-                          <svg viewBox="0 0 64 64">
-                            <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(234 241 251 / 10%)" strokeWidth="6" />
-                            <circle
-                              cx="32"
-                              cy="32"
-                              r="26"
-                              fill="none"
-                              stroke="#22C55E"
-                              strokeWidth="6"
-                              strokeLinecap="round"
-                              strokeDasharray={circ}
-                              strokeDashoffset={offset}
-                              style={{ transition: 'stroke-dashoffset 320ms ease' }}
-                            />
-                          </svg>
-                          <span>{pct}%</span>
-                        </div>
+                        {items.length > 0 && (
+                          <div className="fitness-progress-ring" aria-label={`${pct}% completed`}>
+                            <svg viewBox="0 0 64 64">
+                              <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(234 241 251 / 10%)" strokeWidth="6" />
+                              <circle
+                                cx="32"
+                                cy="32"
+                                r="26"
+                                fill="none"
+                                stroke="#22C55E"
+                                strokeWidth="6"
+                                strokeLinecap="round"
+                                strokeDasharray={circ}
+                                strokeDashoffset={offset}
+                                style={{ transition: 'stroke-dashoffset 320ms ease' }}
+                              />
+                            </svg>
+                            <span>{pct}%</span>
+                          </div>
+                        )}
                       </div>
-                      <div className="fitness-checklist">
-                        {items.map((item) => {
-                          const done = completedExercises.includes(item)
-                          return (
-                            <label className={`fitness-check-item${done ? ' is-done' : ''}`} key={item}>
-                              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                <input
-                                  checked={done}
-                                  onChange={() => toggleExercise(item)}
-                                  type="checkbox"
-                                />
-                                <span style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--color-secondary)' : 'var(--color-cream)', fontSize: 12 }}>
-                                  {item}
+
+                      {todayWorkout.isPpl && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="tablist" aria-label="Push Pull Legs schedule">
+                          {PPL_DAYS_META.map((day) => {
+                            const selected = activeKey === day.key
+                            const isScheduledToday = todayWorkout.dayKey === day.key
+                            return (
+                              <button
+                                key={day.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                className={`member-portal-tab${selected ? ' is-active' : ''}`}
+                                onClick={() => setSelectedPplDay(day.key)}
+                                style={{ minHeight: 32, padding: '0 11px', fontSize: 10 }}
+                              >
+                                {day.label} ({day.days}){isScheduledToday ? ' · Today' : ''}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+
+                      {items.length === 0 ? (
+                        <div className="data-notice" style={{ margin: 0 }}>
+                          <strong>Sunday Rest & Recovery</strong>
+                          <span>Light walk, stretching, hydration, and full sleep so you hit Monday Push Day fresh! Tap a day tab above to preview.</span>
+                        </div>
+                      ) : (
+                        <div className="fitness-checklist">
+                          {items.map((item) => {
+                            const checkKey = `${activeKey}:${item}`
+                            const done = completedExercises.includes(checkKey)
+                            return (
+                              <label className={`fitness-check-item${done ? ' is-done' : ''}`} key={checkKey}>
+                                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <input
+                                    checked={done}
+                                    onChange={() => toggleExercise(checkKey)}
+                                    type="checkbox"
+                                  />
+                                  <span style={{ textDecoration: done ? 'line-through' : 'none', color: done ? 'var(--color-secondary)' : 'var(--color-cream)', fontSize: 12 }}>
+                                    {item}
+                                  </span>
                                 </span>
-                              </span>
-                            </label>
-                          )
-                        })}
-                      </div>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      )}
+
                       {fitnessPlan.diet_notes && (
                         <div className="data-notice" style={{ margin: 0 }}>
                           <strong>Diet & Nutrition</strong>
