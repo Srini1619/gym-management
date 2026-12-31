@@ -1674,7 +1674,22 @@ html {
 .app-shell .metric-card,
 .mp-shell .panel {
   border-radius: 14px;
-  backdrop-filter: blur(8px);
+  background-color: rgb(20 32 28 / 78%);
+  backdrop-filter: blur(10px);
+}
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+.app-shell .main-content,
+.mp-shell,
+.auth-layout,
+.public-site {
+  position: relative;
+  z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

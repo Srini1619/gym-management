@@ -25,8 +25,10 @@ import MemberProfileSection from '../components/MemberProfileSection'
 import ProgressTracker from '../components/ProgressTracker'
 import PushAlertButton from '../components/PushAlertButton'
 import RestTimer from '../components/RestTimer'
+import SoundToggleButton from '../components/SoundToggleButton'
 import StreakLeaderboard from '../components/StreakLeaderboard'
 import UpiQrCard from '../components/UpiQrCard'
+import { playUiSound } from '../lib/soundFx'
 import {
   formatCurrency,
   formatDate,
@@ -376,14 +378,17 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
       }
       const action = data?.action || data?.status
       if (action === 'punched_in') {
+        playUiSound('success')
         setPunchMessage(`Punched in at ${formatAttendanceTime(data.check_in_at)}! Have a great workout.`)
       } else if (action === 'punched_out') {
+        playUiSound('success')
         setPunchMessage(
           `Punched out at ${formatAttendanceTime(data.check_out_at)} · Workout: ${formatDurationMinutes(data.duration_minutes)}.`,
         )
       } else if (action === 'already_punched_out') {
         setPunchMessage('Today’s check-in and check-out are already completed.')
       } else if (action === 'membership_expired') {
+        playUiSound('error')
         setPunchError('Your membership has expired. Renew in the Payments tab to mark attendance.')
       } else if (action === 'membership_not_started') {
         setPunchError('Your membership has not started yet.')
@@ -489,6 +494,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           </span>
         </a>
         <div className="mp-topbar-actions">
+          <SoundToggleButton compact />
           <PushAlertButton memberId={member?.id} supabase={supabase} userId={userId} />
           <InstallAppButton label="Install" />
           <button

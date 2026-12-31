@@ -40,11 +40,14 @@ import SettingsPage from './pages/SettingsPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
 import AdminNotificationBell from './components/AdminNotificationBell'
+import AmbientBackground from './components/AmbientBackground'
 import { GymBrandProvider } from './components/GymBrandContext'
 import { useGymBrand } from './components/useGymBrand'
 import GymLogo from './components/GymLogo'
 import PortalTransition from './components/PortalTransition'
+import SoundToggleButton from './components/SoundToggleButton'
 import { splitBrandName } from './lib/brand'
+import { playUiSound } from './lib/soundFx'
 import { supabase, supabaseSetupMessage } from './lib/supabase'
 import './App.css'
 import './Modules.css'
@@ -333,6 +336,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
               </label>
             )}
             <span className="topbar-divider" />
+            <SoundToggleButton compact />
             <AdminNotificationBell supabase={supabaseClient} onNavigate={navigate} />
             {session && (
               <button className="sign-out-button" type="button" onClick={onSignOut} aria-label="Sign out">
@@ -556,6 +560,26 @@ export default function App() {
   }, [triggerPortalNavigate])
 
   useEffect(() => {
+    function handleSoundClick(event) {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target) return
+      const interactive = target.closest(
+        'button, a, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"]',
+      )
+      if (!interactive || interactive.hasAttribute('disabled')) return
+      if (interactive.getAttribute('aria-label')?.includes('sound effects')) return
+      const isToggle =
+        interactive.getAttribute('role') === 'tab' ||
+        interactive.matches('input[type="checkbox"], input[type="radio"]') ||
+        interactive.classList.contains('nav-item')
+      playUiSound(isToggle ? 'toggle' : 'tap')
+    }
+
+    document.addEventListener('click', handleSoundClick, true)
+    return () => document.removeEventListener('click', handleSoundClick, true)
+  }, [])
+
+  useEffect(() => {
     function updatePathname() {
       setPathname(window.location.pathname)
       setSearchParams(window.location.search)
@@ -773,6 +797,7 @@ export default function App() {
 
   return (
     <GymBrandProvider supabase={supabase}>
+      <AmbientBackground />
       {view}
       <PortalTransition phase={transition.phase} kind={transition.kind} />
     </GymBrandProvider>
