@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, Copy, Dumbbell, ExternalLink, QrCode } from 'lucide-react'
 import QRCode from 'qrcode'
+import { useGymBrand } from '../components/useGymBrand'
+import GymLogo from '../components/GymLogo'
+import { splitBrandName } from '../lib/brand'
 import { formatCurrency } from '../lib/membership'
 import {
   normalizeWhatsAppPhone,
@@ -36,6 +39,8 @@ function formatPhone(value) {
 }
 
 export default function SelfRegistrationPage({ supabase }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const [plans, setPlans] = useState([])
   const [plansState, setPlansState] = useState(supabase ? 'loading' : 'unconfigured')
   const [plansError, setPlansError] = useState('')
@@ -297,7 +302,7 @@ export default function SelfRegistrationPage({ supabase }) {
             key: data.keyId,
             amount: data.amount,
             currency: data.currency || 'INR',
-            name: upiSettings?.upi_payee_name || 'GYM Management',
+            name: upiSettings?.upi_payee_name || brand.name,
             description: `${fields.preferred_plan} Membership`,
             order_id: data.orderId,
             prefill: {
@@ -461,9 +466,9 @@ export default function SelfRegistrationPage({ supabase }) {
   return (
     <main className="self-registration">
       <header className="join-header">
-        <a className="join-brand" href="/" aria-label="GYM Management home">
-          <span className="join-brand-mark"><Dumbbell size={20} aria-hidden="true" /></span>
-          <span>GYM<span> MANAGEMENT</span></span>
+        <a className="join-brand" href="/" aria-label={`${brand.name} home`}>
+          <GymLogo size={32} />
+          <span>{wordmark.primary}<span>{wordmark.accent}</span></span>
         </a>
         <a className="join-back-link" href="/">
           <ArrowLeft size={15} aria-hidden="true" />
@@ -843,8 +848,8 @@ export default function SelfRegistrationPage({ supabase }) {
         )}
       </div>
       <footer className="join-footer">
-        <span>GYM MANAGEMENT</span>
-        <span>Train with intent.</span>
+        <span>{brand.name.toUpperCase()}</span>
+        <span>{brand.tagline}</span>
       </footer>
     </main>
   )

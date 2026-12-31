@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Award, Flame } from 'lucide-react'
+import { useGymBrand } from './useGymBrand'
 import GymLogo from './GymLogo'
 import QRCode from 'qrcode'
 import { formatDate } from '../lib/membership'
 import './SmartGymSuite.css'
 
 export default function DigitalMemberCard({ member, stats, status, photoUrl }) {
+  const { brand } = useGymBrand()
   const [qrUrl, setQrUrl] = useState('')
   const [tilt, setTilt] = useState({ x: 0, y: 0 })
 
@@ -55,7 +57,7 @@ export default function DigitalMemberCard({ member, stats, status, photoUrl }) {
           <div className="digital-id-brand">
             <GymLogo size={32} />
             <div>
-              <strong>GYM MANAGEMENT</strong>
+              <strong>{brand.name.toUpperCase()}</strong>
               <small>DIGITAL MEMBER PASS</small>
             </div>
           </div>

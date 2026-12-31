@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, KeyRound, MailCheck, ShieldCheck } from 'lucide-react'
+import { useGymBrand } from '../components/useGymBrand'
 import GymLogo from '../components/GymLogo'
+import { splitBrandName } from '../lib/brand'
 import './MemberLogin.css'
 
 export default function MemberLoginPage({
@@ -13,6 +15,8 @@ export default function MemberLoginPage({
   saving = false,
   authError = '',
 }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const isSetPassword = mode === 'set-password' && Boolean(session)
   const [activeTab, setActiveTab] = useState(() => (mode === 'activate' ? 'activate' : 'signin'))
   const [email, setEmail] = useState('')
@@ -112,12 +116,12 @@ export default function MemberLoginPage({
       <section className="auth-card member-login-card" aria-labelledby="member-login-heading">
         <a className="auth-home-link" href="/">
           <ArrowLeft size={14} aria-hidden="true" />
-          Back to GYM Management
+          Back to {brand.name}
         </a>
 
         <div className="brand-lockup auth-brand">
           <GymLogo size={38} />
-          <span className="brand-name">GYM<span> MANAGEMENT</span></span>
+          <span className="brand-name">{wordmark.primary}<span>{wordmark.accent}</span></span>
           <p>MEMBER PORTAL</p>
         </div>
 

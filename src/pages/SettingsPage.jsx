@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bell, Check, CircleAlert, Copy, CreditCard, Mail, RefreshCw, Save, ShieldCheck, Webhook, X } from 'lucide-react'
+import GymBrandSettingsPanel from '../components/GymBrandSettingsPanel'
 import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate } from '../lib/membership'
 import { validateRazorpaySettings, validateUpiSettings } from '../lib/upi'
@@ -404,10 +405,12 @@ export default function SettingsPage({ supabase, userId }) {
           <p className="panel-kicker">Gym configuration</p>
           <h1 id="settings-heading">Settings</h1>
           <p className="welcome-subtitle">
-            Set your real UPI ID, custom payee name, automatic Razorpay webhook, and review pending UPI claims.
+            Switch gym ownership/branding in 1 second, configure UPI/Razorpay, and manage alerts.
           </p>
         </div>
       </section>
+
+      <GymBrandSettingsPanel supabase={supabase} userId={userId} />
 
       <section className="panel settings-panel" aria-labelledby="upi-settings-heading">
         <div className="settings-panel-heading">

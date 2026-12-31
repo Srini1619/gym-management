@@ -33,7 +33,12 @@ function buildRow(label: string, value: string, highlight = false) {
   </tr>`
 }
 
-function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
+function buildEmailHtml(
+  eventType: string,
+  data: Record<string, unknown>,
+  gymName = 'GYM Management',
+) {
+  const safeGym = escapeHtml(gymName)
   const name = escapeHtml(String(data.memberName || data.fullName || 'Member'))
   const plan = escapeHtml(String(data.plan || 'Membership'))
   const amount = data.amount !== undefined ? formatInr(data.amount) : ''
@@ -45,7 +50,7 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
     ? data.renewUrl
     : ''
 
-  let heading = 'GYM Management Update'
+  let heading = `${safeGym} Update`
   let bodyLine = escapeHtml(String(data.message || 'Thank you for training with us.'))
   let tableHtml = ''
   let ctaLabel = ''
@@ -77,7 +82,7 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
     }
   } else if (eventType === 'welcome') {
     heading = 'Welcome to the Floor!'
-    bodyLine = `Hi ${name}, welcome to GYM Management! We received your request for the <strong>${plan}</strong> plan. Our team will confirm your membership shortly.`
+    bodyLine = `Hi ${name}, welcome to ${safeGym}! We received your request for the <strong>${plan}</strong> plan. Our team will confirm your membership shortly.`
   } else if (eventType === 'expiry_reminder') {
     heading = 'Membership Renewal Reminder'
     bodyLine = `Hi ${name}, your <strong>${plan}</strong> membership is ending soon. Renew online in one tap to keep your streak alive!`
@@ -93,18 +98,18 @@ function buildEmailHtml(eventType: string, data: Record<string, unknown>) {
     bodyLine = `<strong>${name}</strong> paid <strong>${amount}</strong> for <strong>${plan}</strong>${receipt ? ` (Receipt: ${receipt})` : ''}.`
   } else if (eventType === 'test_email') {
     heading = 'Email Alerts Connected!'
-    bodyLine = 'Your GYM Management email automation is live and delivering in seconds. Welcome, 10-field Invoice, and daily 09:00 AM IST Expiry emails are all ready!'
+    bodyLine = `Your ${safeGym} email automation is live and delivering in seconds. Welcome, 10-field Invoice, and daily 09:00 AM IST Expiry emails are all ready!`
   }
 
   return `
   <div style="margin:0;padding:28px;background:#0c111b;font-family:Segoe UI,Arial,sans-serif;color:#eaf1fb;">
     <div style="max-width:520px;margin:0 auto;border:1px solid rgba(59,130,246,0.35);border-radius:12px;background:#141d2e;padding:28px;">
-      <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">GYM MANAGEMENT</p>
+      <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">${safeGym.toUpperCase()}</p>
       <h1 style="margin:0 0 14px;font-size:24px;color:#eaf1fb;">${heading}</h1>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#cbd5e1;">${bodyLine}</p>
       ${tableHtml}
       ${ctaUrl ? `<a href="${ctaUrl}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#2563eb;color:#eaf1fb;text-decoration:none;font-size:13px;font-weight:700;">${ctaLabel}</a>` : ''}
-      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">GYM MANAGEMENT</strong></p>
+      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">${safeGym.toUpperCase()}</strong></p>
     </div>
   </div>`
 }
@@ -135,13 +140,28 @@ Deno.serve(async (request) => {
     const eventType = String(payload.eventType || 'custom').trim()
     const eventData = isRecord(payload.data) ? payload.data : {}
     const isOwnerEvent = eventType === 'owner_join_alert' || eventType === 'owner_payment_alert'
-    const rawTo = String(payload.to || (isOwnerEvent ? adminAlertEmail : '')).trim().toLowerCase()
 
     const serviceClient = supabaseUrl && serviceRoleKey
       ? createClient(supabaseUrl, serviceRoleKey, {
           auth: { autoRefreshToken: false, persistSession: false },
         })
       : null
+
+    let gymName = 'GYM Management'
+    let configuredOwnerEmail = ''
+    if (serviceClient) {
+      const { data: brandRow } = await serviceClient
+        .from('gym_public_settings')
+        .select('gym_name,gym_email')
+        .eq('id', true)
+        .maybeSingle()
+      if (brandRow?.gym_name) gymName = String(brandRow.gym_name).trim() || gymName
+      if (brandRow?.gym_email) configuredOwnerEmail = String(brandRow.gym_email).trim().toLowerCase()
+    }
+
+    const rawTo = String(
+      payload.to || (isOwnerEvent ? (configuredOwnerEmail || adminAlertEmail) : ''),
+    ).trim().toLowerCase()
 
     if (!EMAIL_PATTERN.test(rawTo)) {
       return jsonResponse({
@@ -173,23 +193,24 @@ Deno.serve(async (request) => {
     const subject =
       String(payload.subject || '').trim() ||
       (eventType === 'invoice'
-        ? `Your Gym Payment Receipt & Invoice${eventData.receiptNumber ? ` — ${eventData.receiptNumber}` : ''}`
+        ? `${gymName} — Payment Receipt & Invoice${eventData.receiptNumber ? ` (${eventData.receiptNumber})` : ''}`
         : eventType === 'welcome'
-          ? `Welcome to GYM Management — ${String(eventData.plan || 'Membership')}`
+          ? `Welcome to ${gymName} — ${String(eventData.plan || 'Membership')}`
           : eventType === 'expiry_reminder'
-            ? 'Your Gym Membership Is Ending Soon'
+            ? `${gymName} — Membership Renewal Reminder`
             : eventType === 'owner_join_alert'
-              ? 'New Gym Registration Request'
+              ? `New Join Request · ${gymName}`
               : eventType === 'owner_payment_alert'
-                ? 'New Gym Payment Received'
+                ? `Payment Received · ${gymName}`
                 : eventType === 'test_email'
-                  ? 'GYM Management — Email Alerts Connected!'
-                  : 'GYM Management Notification')
+                  ? `${gymName} — Email Alerts Connected!`
+                  : `${gymName} Notification`)
 
     const result = await sendEmail({
       to: rawTo,
       subject,
-      html: buildEmailHtml(eventType, eventData),
+      html: buildEmailHtml(eventType, eventData, gymName),
+      senderName: gymName,
     })
 
     if (serviceClient) {

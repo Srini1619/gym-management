@@ -1,4 +1,29 @@
-export default function GymLogo({ size = 34, className = '' }) {
+import { useGymBrand } from './useGymBrand'
+
+export default function GymLogo({ size = 34, className = '', logoUrl: logoUrlOverride }) {
+  const { brand } = useGymBrand()
+  const resolvedLogoUrl = logoUrlOverride !== undefined ? logoUrlOverride : brand?.logoUrl
+
+  if (resolvedLogoUrl) {
+    return (
+      <img
+        alt=""
+        aria-hidden="true"
+        className={className}
+        src={resolvedLogoUrl}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Math.max(6, Math.round(size * 0.22)),
+          objectFit: 'cover',
+          border: '1px solid rgb(59 130 246 / 45%)',
+          background: '#0C111B',
+          flex: '0 0 auto',
+        }}
+      />
+    )
+  }
+
   return (
     <svg
       className={className}

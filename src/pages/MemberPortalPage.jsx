@@ -16,7 +16,9 @@ import {
   Zap,
 } from 'lucide-react'
 import DigitalMemberCard from '../components/DigitalMemberCard'
+import { useGymBrand } from '../components/useGymBrand'
 import GymLogo from '../components/GymLogo'
+import { splitBrandName } from '../lib/brand'
 import InstallAppButton from '../components/InstallAppButton'
 import LiveCrowdMeter from '../components/LiveCrowdMeter'
 import MemberProfileSection from '../components/MemberProfileSection'
@@ -85,6 +87,8 @@ function paymentMethodLabel(method) {
 }
 
 export default function MemberPortalPage({ supabase, userId, onSignOut }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const today = localDateISO()
   const [activeTab, setActiveTab] = useState('pass')
   const [member, setMember] = useState(null)
@@ -329,7 +333,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
         key: data.keyId,
         amount: data.amount,
         currency: data.currency || 'INR',
-        name: upiSettings?.upi_payee_name || 'GYM Management',
+        name: upiSettings?.upi_payee_name || brand.name,
         description: `Roll #${member.roll_number} - ${member.membership_plan}`,
         order_id: data.orderId,
         prefill: {
@@ -477,10 +481,10 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
   return (
     <div className="mp-shell">
       <header className="mp-topbar">
-        <a className="mp-brand" href="/" aria-label="GYM Management member portal home">
+        <a className="mp-brand" href="/" aria-label={`${brand.name} member portal home`}>
           <GymLogo size={36} />
           <span className="mp-brand-copy">
-            <strong>GYM <span>CLUB</span></strong>
+            <strong>{wordmark.primary}<span>{wordmark.accent}</span></strong>
             <small>MEMBER PORTAL</small>
           </span>
         </a>

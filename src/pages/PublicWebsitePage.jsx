@@ -18,6 +18,9 @@ import LiveCrowdMeter from '../components/LiveCrowdMeter'
 import PlanRecommender from '../components/PlanRecommender'
 import { formatCurrency } from '../lib/membership'
 import { validateInquiry } from '../lib/inquiries'
+import { useGymBrand } from '../components/useGymBrand'
+import GymLogo from '../components/GymLogo'
+import { splitBrandName } from '../lib/brand'
 import './PublicWebsite.css'
 
 const FACILITIES = [
@@ -242,6 +245,8 @@ function InquiryForm({
 }
 
 export default function PublicWebsitePage({ supabase }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const [plans, setPlans] = useState([])
   const [plansState, setPlansState] = useState(supabase ? 'loading' : 'unconfigured')
   const [plansError, setPlansError] = useState('')
@@ -322,8 +327,8 @@ export default function PublicWebsitePage({ supabase }) {
     <div className="public-site">
       <header className="public-header">
         <a className="public-brand" href="#home" onClick={closeMenu}>
-          <span className="public-brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
-          <span>GYM<span> MANAGEMENT</span><small>TRAIN WITH INTENT</small></span>
+          <GymLogo size={34} />
+          <span>{wordmark.primary}<span>{wordmark.accent}</span><small>{brand.tagline.toUpperCase()}</small></span>
         </a>
         <button
           className="public-menu-toggle"
@@ -435,7 +440,7 @@ export default function PublicWebsitePage({ supabase }) {
                 We believe a good gym makes it easier to come back tomorrow.
               </p>
               <p>
-                GYM Management brings purposeful equipment, practical coaching, and a welcoming
+                {brand.name} brings purposeful equipment, practical coaching, and a welcoming
                 training floor together in one place. Our mission is simple: help every member
                 build confidence through steady, sustainable work.
               </p>
@@ -587,10 +592,10 @@ export default function PublicWebsitePage({ supabase }) {
                 Our contact details are being updated. Send a note and the team will get back to you.
               </p>
               <div className="public-contact-details">
-                <div><span>Address</span><strong>Gym address to be added</strong></div>
-                <div><span>Phone</span><strong>Phone number to be added</strong></div>
-                <div><span>Email</span><strong>Email address to be added</strong></div>
-                <div><span>Opening hours</span><strong>Hours to be confirmed</strong></div>
+                <div><span>Address</span><strong>{brand.address || 'Gym address to be added'}</strong></div>
+                <div><span>Phone</span><strong>{brand.phone || 'Phone number to be added'}</strong></div>
+                <div><span>Email</span><strong>{brand.email || 'Email address to be added'}</strong></div>
+                <div><span>Opening hours</span><strong>{brand.hours || 'Hours to be confirmed'}</strong></div>
               </div>
             </div>
             <div className="public-form-card public-contact-card">
@@ -611,8 +616,8 @@ export default function PublicWebsitePage({ supabase }) {
 
       <footer className="public-footer">
         <a className="public-brand" href="#home">
-          <span className="public-brand-mark"><Dumbbell size={17} aria-hidden="true" /></span>
-          <span>GYM<span> MANAGEMENT</span><small>TRAIN WITH INTENT</small></span>
+          <GymLogo size={30} />
+          <span>{wordmark.primary}<span>{wordmark.accent}</span><small>{brand.tagline.toUpperCase()}</small></span>
         </a>
         <span>Strength is built, one session at a time.</span>
         <div>

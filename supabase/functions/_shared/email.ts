@@ -30,14 +30,16 @@ export async function sendEmail({
   to,
   subject,
   html,
+  senderName,
 }: {
   to: string
   subject: string
   html: string
+  senderName?: string
 }): Promise<EmailSendResult> {
   const brevoKey = Deno.env.get('BREVO_API_KEY')?.trim() ?? ''
   const resendKey = Deno.env.get('RESEND_API_KEY')?.trim() ?? ''
-  const fromName = Deno.env.get('EMAIL_FROM_NAME')?.trim() || 'GYM Management'
+  const fromName = senderName?.trim() || Deno.env.get('EMAIL_FROM_NAME')?.trim() || 'GYM Management'
 
   if (brevoKey) {
     const rawSender =
@@ -62,7 +64,7 @@ export async function sendEmail({
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        sender: { name: sender.name, email: sender.email },
+        sender: { name: senderName?.trim() || sender.name, email: sender.email },
         to: [{ email: to }],
         subject,
         htmlContent: html,

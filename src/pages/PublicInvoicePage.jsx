@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Download, FileText } from 'lucide-react'
+import { useGymBrand } from '../components/useGymBrand'
 import {
   formatInvoiceCurrency,
   formatInvoiceDate,
@@ -21,6 +22,7 @@ function currentDateInIndia() {
 }
 
 export default function PublicInvoicePage({ invoiceId, supabase }) {
+  const { brand } = useGymBrand()
   const [invoiceResult, setInvoiceResult] = useState({
     invoice: null,
     invoiceId: null,
@@ -122,8 +124,13 @@ export default function PublicInvoicePage({ invoiceId, supabase }) {
       <article className="invoice-sheet">
         <header className="invoice-header">
           <div className="invoice-gym">
-            <strong>GYM MANAGEMENT</strong>
-            <span>Gym address to be added</span>
+            <strong>{brand.name.toUpperCase()}</strong>
+            <span>{brand.address || 'Gym address to be added'}</span>
+            {(brand.phone || brand.email) && (
+              <span style={{ display: 'block', marginTop: 2 }}>
+                {[brand.phone, brand.email].filter(Boolean).join(' · ')}
+              </span>
+            )}
           </div>
           <div className="invoice-wordmark">INVOICE</div>
         </header>
@@ -216,7 +223,7 @@ export default function PublicInvoicePage({ invoiceId, supabase }) {
         </section>
 
         <footer className="invoice-footer">
-          <span>GYM MANAGEMENT</span>
+          <span>{brand.name.toUpperCase()}</span>
           <span>Thank you for training with us.</span>
         </footer>
       </article>

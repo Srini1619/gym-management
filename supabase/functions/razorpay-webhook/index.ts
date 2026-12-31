@@ -71,6 +71,7 @@ async function sendInvoiceEmail(
   memberId: string,
   originBase: string,
   receiptNumber: string,
+  gymName = 'GYM Management',
 ) {
   if (!isEmailProviderConfigured() || !memberId) {
     return { skipped: 'missing_email_provider' }
@@ -108,10 +109,11 @@ async function sendInvoiceEmail(
     buildEmailRow('Total Pending Due', formatCurrency(Number(invoice.pending_due || 0))),
   ].join('')
 
+  const safeGym = escapeHtml(gymName.toUpperCase())
   const html = `
   <div style="margin:0;padding:28px;background:#0c111b;font-family:Segoe UI,Arial,sans-serif;color:#eaf1fb;">
     <div style="max-width:520px;margin:0 auto;border:1px solid rgba(59,130,246,0.35);border-radius:12px;background:#141d2e;padding:28px;">
-      <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">GYM MANAGEMENT</p>
+      <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">${safeGym}</p>
       <h1 style="margin:0 0 10px;font-size:24px;color:#eaf1fb;">Hi ${escapeHtml(String(member.full_name))},</h1>
       <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#cbd5e1;">Here&rsquo;s your invoice${receiptNumber ? ` (Receipt ${escapeHtml(receiptNumber)})` : ''},</p>
       <div style="margin:0 0 18px;padding:12px 14px;border-radius:8px;background:#0c111b;border:1px solid rgba(59,130,246,0.28);">
@@ -120,14 +122,15 @@ async function sendInvoiceEmail(
       </div>
       <table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:13px;">${rows}</table>
       <a href="${invoiceUrl}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#2563eb;color:#eaf1fb;text-decoration:none;font-size:13px;font-weight:700;">Open / Print PDF Invoice</a>
-      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">GYM MANAGEMENT</strong></p>
+      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">${safeGym}</strong></p>
     </div>
   </div>`
 
   const result = await sendEmail({
     to: toEmail,
-    subject: `Your Gym Payment Receipt & Invoice${receiptNumber ? ` — ${receiptNumber}` : ''}`,
+    subject: `${gymName} — Payment Receipt & Invoice${receiptNumber ? ` (${receiptNumber})` : ''}`,
     html,
+    senderName: gymName,
   })
 
   await serviceClient.from('free_notification_logs').insert({
@@ -204,8 +207,19 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: error.message }, 500)
     }
 
+    const { data: brandSettings } = await serviceClient
+      .from('gym_public_settings')
+      .select('public_base_url,gym_name,gym_email')
+      .eq('id', true)
+      .maybeSingle()
+    const gymName = String(brandSettings?.gym_name || '').trim() || 'GYM Management'
+    const adminEmail =
+      String(brandSettings?.gym_email || '').trim() ||
+      Deno.env.get('ADMIN_ALERT_EMAIL')?.trim() ||
+      ''
+    const originBase = brandSettings?.public_base_url || 'https://gym-management-inky-psi.vercel.app'
+
     // Best-effort ₹0 email owner alert (Brevo preferred, Resend fallback) right after verified payment capture
-    const adminEmail = Deno.env.get('ADMIN_ALERT_EMAIL')?.trim() ?? ''
     let emailAlert: Record<string, unknown> = { skipped: 'not_configured' }
     if (isEmailProviderConfigured() && adminEmail && data?.status === 'paid' && data?.member_id) {
       try {
@@ -214,6 +228,7 @@ Deno.serve(async (request) => {
           to: adminEmail,
           subject: `Payment Received · ₹${rupees} (Roll #${data.roll_number ?? '—'})`,
           html: `<p><strong>GPay / UPI payment captured via Razorpay.</strong><br/>Roll: #${data.roll_number ?? '—'}<br/>Amount: ₹${rupees}<br/>Receipt: ${data.receipt_number ?? '—'}</p>`,
+          senderName: gymName,
         })
         emailAlert = { sent: mailResult.sent, provider: mailResult.provider }
       } catch {
@@ -221,21 +236,16 @@ Deno.serve(async (request) => {
       }
     }
 
-    // Best-effort automatic 10-field Resend Email invoice to the member (WhatsApp kept dormant)
+    // Best-effort automatic 10-field email invoice to the member (WhatsApp kept dormant)
     let memberInvoiceEmail: Record<string, unknown> = { skipped: 'already_paid' }
     if (data?.status === 'paid' && data?.member_id) {
-      const { data: settings } = await serviceClient
-        .from('gym_public_settings')
-        .select('public_base_url')
-        .eq('id', true)
-        .maybeSingle()
-      const originBase = settings?.public_base_url || 'https://gym-management-inky-psi.vercel.app'
       try {
         memberInvoiceEmail = await sendInvoiceEmail(
           serviceClient,
           data.member_id,
           originBase,
           String(data.receipt_number ?? ''),
+          gymName,
         )
       } catch (emailErr) {
         console.error('Auto invoice email error:', emailErr)

@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react'
-import { ArrowLeft, Check, Dumbbell, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Check, ShieldCheck } from 'lucide-react'
 import {
   formatAttendanceTime,
   formatDurationMinutes,
   getAttendanceDurationMinutes,
 } from '../lib/attendance'
+import { useGymBrand } from '../components/useGymBrand'
+import GymLogo from '../components/GymLogo'
+import { splitBrandName } from '../lib/brand'
 import { validatePublicCheckInIdentifier } from '../lib/publicCheckIn'
 import './PublicCheckIn.css'
 
@@ -96,6 +99,8 @@ function getResultMessage(result) {
 }
 
 export default function PublicCheckInPage({ supabase }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const [identifier, setIdentifier] = useState('')
   const [result, setResult] = useState(null)
   const [formError, setFormError] = useState('')
@@ -146,9 +151,9 @@ export default function PublicCheckInPage({ supabase }) {
   return (
     <main className="public-checkin">
       <header className="checkin-header">
-        <a className="checkin-brand" href="/" aria-label="GYM Management home">
-          <span className="checkin-brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
-          <span>GYM<span> MANAGEMENT</span></span>
+        <a className="checkin-brand" href="/" aria-label={`${brand.name} home`}>
+          <GymLogo size={32} />
+          <span>{wordmark.primary}<span>{wordmark.accent}</span></span>
         </a>
         <a className="checkin-home-link" href="/">
           <ArrowLeft size={14} aria-hidden="true" />
@@ -227,8 +232,8 @@ export default function PublicCheckInPage({ supabase }) {
       </section>
 
       <footer className="checkin-footer">
-        <span>GYM MANAGEMENT</span>
-        <span>Train with intent.</span>
+        <span>{brand.name.toUpperCase()}</span>
+        <span>{brand.tagline}</span>
       </footer>
     </main>
   )

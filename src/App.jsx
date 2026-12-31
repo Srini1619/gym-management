@@ -40,7 +40,11 @@ import SettingsPage from './pages/SettingsPage'
 import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
 import AdminNotificationBell from './components/AdminNotificationBell'
+import { GymBrandProvider } from './components/GymBrandContext'
+import { useGymBrand } from './components/useGymBrand'
+import GymLogo from './components/GymLogo'
 import PortalTransition from './components/PortalTransition'
+import { splitBrandName } from './lib/brand'
 import { supabase, supabaseSetupMessage } from './lib/supabase'
 import './App.css'
 import './Modules.css'
@@ -63,6 +67,8 @@ const navigation = [
 ]
 
 function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [formError, setFormError] = useState('')
@@ -83,10 +89,10 @@ function SignInScreen({ authError, onSignIn, saving, supabaseError }) {
   return (
     <main className="auth-layout">
       <section className="auth-card">
-        <a className="auth-home-link" href="/">Back to GYM Management</a>
+        <a className="auth-home-link" href="/">Back to {brand.name}</a>
         <div className="brand-lockup auth-brand">
-          <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
-          <span className="brand-name">GYM<span> MANAGEMENT</span></span>
+          <GymLogo size={34} />
+          <span className="brand-name">{wordmark.primary}<span>{wordmark.accent}</span></span>
           <p>ADMIN PORTAL</p>
         </div>
         <div className="auth-copy">
@@ -183,6 +189,8 @@ function AccessStatus({ message, onSignOut, title }) {
 }
 
 function AppShell({ session, onSignOut, supabaseClient }) {
+  const { brand } = useGymBrand()
+  const wordmark = splitBrandName(brand.name)
   const [activePage, setActivePage] = useState('dashboard')
   const [menuOpen, setMenuOpen] = useState(false)
   const [dashboardSearch, setDashboardSearch] = useState('')
@@ -226,15 +234,15 @@ function AppShell({ session, onSignOut, supabaseClient }) {
           >
             <X size={18} aria-hidden="true" />
           </button>
-          <span className="brand-mark"><Dumbbell size={19} aria-hidden="true" /></span>
-          <span className="brand-name">GYM<span> MANAGEMENT</span></span>
+          <GymLogo size={34} />
+          <span className="brand-name">{wordmark.primary}<span>{wordmark.accent}</span></span>
           <p>ADMIN PORTAL</p>
         </div>
 
         <div className="club-switcher">
-          <span className="club-avatar">G</span>
+          <span className="club-avatar">{brand.name.trim().slice(0, 1).toUpperCase() || 'G'}</span>
           <span className="club-copy">
-            <strong>GYM Management</strong>
+            <strong>{brand.name}</strong>
             <small>{session ? 'Admin workspace' : 'Database setup needed'}</small>
           </span>
           <Activity size={15} aria-hidden="true" />
@@ -761,9 +769,9 @@ export default function App() {
   }
 
   return (
-    <>
+    <GymBrandProvider supabase={supabase}>
       {view}
       <PortalTransition phase={transition.phase} kind={transition.kind} />
-    </>
+    </GymBrandProvider>
   )
 }

@@ -89,9 +89,11 @@ Deno.serve(async (request) => {
 
   const { data: settings } = await serviceClient
     .from('gym_public_settings')
-    .select('public_base_url')
+    .select('public_base_url,gym_name')
     .eq('id', true)
     .maybeSingle()
+  const gymName = String(settings?.gym_name || '').trim() || 'GYM Management'
+  const safeGym = escapeHtml(gymName.toUpperCase())
   const baseUrl = String(settings?.public_base_url || 'https://gym-management-inky-psi.vercel.app').replace(/\/+$/, '')
 
   const { data: candidates, error: queryError } = await serviceClient.rpc(
@@ -114,7 +116,7 @@ Deno.serve(async (request) => {
     const html = `
     <div style="margin:0;padding:28px;background:#0c111b;font-family:Segoe UI,Arial,sans-serif;color:#eaf1fb;">
       <div style="max-width:520px;margin:0 auto;border:1px solid rgba(59,130,246,0.35);border-radius:12px;background:#141d2e;padding:28px;">
-        <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">GYM MANAGEMENT · RENEWAL REMINDER</p>
+        <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">${safeGym} · RENEWAL REMINDER</p>
         <h1 style="margin:0 0 12px;font-size:24px;color:#eaf1fb;">Hi ${escapeHtml(member.member_name)},</h1>
         <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#cbd5e1;">
           Your gym membership needs renewal to keep your floor access &amp; streak active.
@@ -126,15 +128,16 @@ Deno.serve(async (request) => {
           <tr><td style="padding:7px 0;color:#94a3b8;">Total Pending Due</td><td style="padding:7px 0;text-align:right;color:#60a5fa;font-weight:700;">${dueFormatted}</td></tr>
         </table>
         <a href="${renewUrl}" style="display:inline-block;padding:12px 22px;border-radius:8px;background:#2563eb;color:#eaf1fb;text-decoration:none;font-size:13px;font-weight:700;">Renew in 1 Tap</a>
-        <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">GYM MANAGEMENT</strong></p>
+        <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">${safeGym}</strong></p>
       </div>
     </div>`
 
     try {
       const result = await sendEmail({
         to: member.email,
-        subject: `Membership Renewal Reminder — ${member.plan_name} (#${member.roll_number})`,
+        subject: `${gymName} — Renewal Reminder (${member.plan_name} · #${member.roll_number})`,
         html,
+        senderName: gymName,
       })
 
       await serviceClient.from('free_notification_logs').insert({
