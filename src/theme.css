@@ -1701,3 +1701,194 @@ html {
     animation: none !important;
   }
 }
+
+/* ============================================================
+   Mobile Comfort & Native App Touch Polish (Phones 320px–720px)
+   ============================================================ */
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled),
+a.primary-button:active,
+a.secondary-button:active {
+  transform: scale(0.975);
+}
+
+.members-table-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 720px) {
+  /* Safe-area notch & home-indicator support */
+  .app-shell .topbar,
+  .mp-topbar,
+  .join-header,
+  .checkin-header {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .app-shell .dashboard-content,
+  .mp-content {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+
+  .mp-content {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .mp-nav-mobile {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 10px;
+    right: 10px;
+    min-height: 62px;
+  }
+
+  /* Comfortable >= 44px thumb touch targets */
+  .app-shell .primary-button,
+  .app-shell .secondary-button,
+  .mp-shell .primary-button,
+  .mp-shell .secondary-button,
+  .auth-card .primary-button,
+  .join-submit,
+  .checkin-submit {
+    min-height: 44px;
+  }
+
+  .app-shell .icon-button,
+  .mp-shell .icon-button,
+  .mobile-menu-button,
+  .sign-out-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .app-shell .nav-item {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  /* Prevent iOS Safari auto-zoom when tapping form fields */
+  input,
+  select,
+  textarea,
+  .app-shell .form-field input,
+  .app-shell .form-field select,
+  .app-shell .form-field textarea,
+  .mp-shell .form-field input,
+  .mp-shell .form-field select,
+  .mp-shell .form-field textarea {
+    font-size: 16px !important;
+  }
+
+  /* Smooth scrollable bottom-sheet style modals on phones */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .member-dialog {
+    width: 100%;
+    max-width: 100% !important;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0 !important;
+    padding: 20px 16px max(22px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .dialog-actions > button,
+  .dialog-actions > a {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Compact, breathing mobile cards & toolbars */
+  .app-shell .panel,
+  .mp-shell .panel {
+    padding: 16px;
+  }
+
+  .dashboard-content .metrics-grid,
+  .payment-summary-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .dashboard-content .metric-card {
+    padding: 14px;
+    min-height: auto;
+  }
+
+  .dashboard-content .metric-value {
+    font-size: 23px;
+  }
+
+  .payment-toolbar,
+  .members-toolbar,
+  .expiry-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .member-search,
+  .payment-search,
+  .expiry-search {
+    width: 100%;
+  }
+
+  .payment-method-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .payment-method-tab {
+    flex: 0 0 auto;
+    min-height: 38px;
+  }
+
+  /* Compact Member Portal topbar on small phones */
+  .mp-topbar {
+    gap: 8px;
+  }
+
+  .mp-topbar-actions {
+    gap: 6px;
+  }
+
+  .mp-btn-label {
+    display: none;
+  }
+
+  .settings-upi-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .member-form {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 390px) {
+  .dashboard-content .welcome-row h1,
+  .mp-hero-row h1 {
+    font-size: 25px;
+  }
+
+  .dashboard-content .metric-value {
+    font-size: 20px;
+  }
+}
