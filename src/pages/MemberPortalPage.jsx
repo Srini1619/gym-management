@@ -15,6 +15,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
+import BgStyleButton from '../components/BgStyleButton'
 import DigitalMemberCard from '../components/DigitalMemberCard'
 import { useGymBrand } from '../components/useGymBrand'
 import GymLogo from '../components/GymLogo'
@@ -88,7 +89,7 @@ function paymentMethodLabel(method) {
   }[method] ?? method
 }
 
-export default function MemberPortalPage({ supabase, userId, onSignOut }) {
+export default function MemberPortalPage({ supabase, userId, onSignOut, bgMode, onCycleBgMode }) {
   const { brand } = useGymBrand()
   const wordmark = splitBrandName(brand.name)
   const today = localDateISO()
@@ -494,6 +495,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           </span>
         </a>
         <div className="mp-topbar-actions">
+          {onCycleBgMode && <BgStyleButton compact mode={bgMode} onCycle={onCycleBgMode} />}
           <SoundToggleButton compact />
           <PushAlertButton memberId={member?.id} supabase={supabase} userId={userId} />
           <InstallAppButton label="Install" />

@@ -3,7 +3,6 @@ import './KineticPolish.css'
 
 export default function KineticPolish() {
   const glowRef = useRef(null)
-  const rippleLayerRef = useRef(null)
 
   useEffect(() => {
     const prefersReduced =
@@ -49,25 +48,11 @@ export default function KineticPolish() {
       }
     }
 
-    function handlePointerDown(event) {
-      const layer = rippleLayerRef.current
-      if (!layer) return
-      const ring = document.createElement('span')
-      ring.className = 'kinetic-ripple'
-      ring.style.left = `${event.clientX}px`
-      ring.style.top = `${event.clientY}px`
-      layer.appendChild(ring)
-      window.setTimeout(() => {
-        ring.remove()
-      }, 520)
-    }
-
     if (canHover) {
       window.addEventListener('pointermove', handleMove, { passive: true })
       document.addEventListener('mouseleave', handleLeave)
       rafId = window.requestAnimationFrame(tick)
     }
-    window.addEventListener('pointerdown', handlePointerDown, { passive: true })
 
     return () => {
       if (canHover) {
@@ -75,7 +60,6 @@ export default function KineticPolish() {
         document.removeEventListener('mouseleave', handleLeave)
         if (rafId) window.cancelAnimationFrame(rafId)
       }
-      window.removeEventListener('pointerdown', handlePointerDown)
     }
   }, [])
 
@@ -83,7 +67,6 @@ export default function KineticPolish() {
     <>
       <div className="kinetic-shimmer-bar" aria-hidden="true" />
       <div className="kinetic-cursor-glow" ref={glowRef} aria-hidden="true" />
-      <div className="kinetic-ripple-layer" ref={rippleLayerRef} aria-hidden="true" />
     </>
   )
 }

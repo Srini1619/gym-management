@@ -41,12 +41,14 @@ import SelfRegistrationPage from './pages/SelfRegistrationPage'
 import WhatsAppNotificationsPage from './pages/WhatsAppNotificationsPage'
 import AdminNotificationBell from './components/AdminNotificationBell'
 import AmbientBackground from './components/AmbientBackground'
+import BgStyleButton from './components/BgStyleButton'
 import { GymBrandProvider } from './components/GymBrandContext'
 import { useGymBrand } from './components/useGymBrand'
 import GymLogo from './components/GymLogo'
 import KineticPolish from './components/KineticPolish'
 import PortalTransition from './components/PortalTransition'
 import SoundToggleButton from './components/SoundToggleButton'
+import { getSavedBgMode, saveBgMode } from './lib/bgModes'
 import { splitBrandName } from './lib/brand'
 import { playUiSound } from './lib/soundFx'
 import { supabase, supabaseSetupMessage } from './lib/supabase'
@@ -195,7 +197,7 @@ function AccessStatus({ message, onSignOut, title }) {
   )
 }
 
-function AppShell({ session, onSignOut, supabaseClient }) {
+function AppShell({ session, onSignOut, supabaseClient, bgMode, onCycleBgMode }) {
   const { brand } = useGymBrand()
   const wordmark = splitBrandName(brand.name)
   const [activePage, setActivePage] = useState('dashboard')
@@ -337,6 +339,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
               </label>
             )}
             <span className="topbar-divider" />
+            <BgStyleButton compact mode={bgMode} onCycle={onCycleBgMode} />
             <SoundToggleButton compact />
             <AdminNotificationBell supabase={supabaseClient} onNavigate={navigate} />
             {session && (
@@ -455,6 +458,12 @@ export default function App() {
   const [authError, setAuthError] = useState('')
   const [adminCheck, setAdminCheck] = useState({ userId: null, status: 'checking', error: '' })
   const [authSaving, setAuthSaving] = useState(false)
+  const [bgMode, setBgMode] = useState(() => getSavedBgMode())
+
+  const handleCycleBgMode = useCallback((nextMode) => {
+    setBgMode(nextMode)
+    saveBgMode(nextMode)
+  }, [])
   const [pathname, setPathname] = useState(() => window.location.pathname)
   const [searchParams, setSearchParams] = useState(() => window.location.search)
   const [transition, setTransition] = useState({ phase: 'idle', kind: 'join' })
@@ -763,6 +772,8 @@ export default function App() {
     } else if (supabase && session && currentAdminStatus === 'member') {
       view = (
         <MemberPortalPage
+          bgMode={bgMode}
+          onCycleBgMode={handleCycleBgMode}
           supabase={supabase}
           userId={adminUserId}
           onSignOut={signOut}
@@ -792,13 +803,21 @@ export default function App() {
     } else if (!session) {
       view = <PublicWebsitePage supabase={supabase} />
     } else {
-      view = <AppShell session={session} onSignOut={signOut} supabaseClient={supabase} />
+      view = (
+        <AppShell
+          bgMode={bgMode}
+          onCycleBgMode={handleCycleBgMode}
+          onSignOut={signOut}
+          session={session}
+          supabaseClient={supabase}
+        />
+      )
     }
   }
 
   return (
     <GymBrandProvider supabase={supabase}>
-      <AmbientBackground />
+      <AmbientBackground mode={bgMode} />
       <KineticPolish />
       {view}
       <PortalTransition phase={transition.phase} kind={transition.kind} />

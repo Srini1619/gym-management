@@ -51,42 +51,6 @@
   will-change: transform, opacity;
 }
 
-.kinetic-ripple-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 95;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.kinetic-ripple {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
-  transform: translate(-50%, -50%) scale(0.4);
-  border: 1.5px solid #14b8a6;
-  box-shadow: 0 0 18px rgb(245 158 11 / 38%), inset 0 0 8px rgb(20 184 166 / 28%);
-  animation: kinetic-ripple-bloom 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes kinetic-ripple-bloom {
-  0% {
-    opacity: 0.9;
-    transform: translate(-50%, -50%) scale(0.4);
-    border-color: #f59e0b;
-  }
-  55% {
-    opacity: 0.55;
-    border-color: #14b8a6;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(5.6);
-    border-color: #5eead4;
-  }
-}
-
 @media (hover: none), (pointer: coarse) {
   .kinetic-cursor-glow {
     display: none;
@@ -95,8 +59,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .kinetic-shimmer-bar,
-  .kinetic-cursor-glow,
-  .kinetic-ripple-layer {
+  .kinetic-cursor-glow {
     display: none !important;
   }
 }
