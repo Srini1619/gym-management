@@ -73,7 +73,7 @@
   flex: 0 0 auto;
   place-items: center;
   color: #18160f;
-  background: #bda156;
+  background: #f59e0b;
   font-size: 13px;
   font-weight: 800;
 }
@@ -326,7 +326,7 @@
   width: 31px;
   height: 31px;
   color: #e8dcb9;
-  background: #393426;
+  background: #24362f;
   font-size: 10px;
 }
 
@@ -495,7 +495,7 @@
 }
 
 .metric-card-gold .metric-value {
-  color: #60a5fa;
+  color: #5eead4;
   font-size: clamp(23px, 2vw, 30px);
 }
 

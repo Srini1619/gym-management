@@ -40,7 +40,7 @@ export default function StreakLeaderboard({ supabase, limit = 6 }) {
           <p className="panel-kicker">Consistency Club</p>
           <h2>Streak Leaderboard</h2>
         </div>
-        <Trophy size={17} aria-hidden="true" style={{ color: '#60a5fa' }} />
+        <Trophy size={17} aria-hidden="true" style={{ color: '#5eead4' }} />
       </div>
       {state === 'loading' ? (
         <p className="table-message">Loading top streaks…</p>

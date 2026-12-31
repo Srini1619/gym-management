@@ -363,8 +363,8 @@ export default function GymBrandSettingsPanel({ supabase, userId }) {
             style={{
               padding: 18,
               borderRadius: 12,
-              border: '1px solid rgb(59 130 246 / 38%)',
-              background: 'linear-gradient(155deg, rgb(37 99 235 / 14%), transparent 60%), var(--color-canvas)',
+              border: '1px solid rgb(20 184 166 / 38%)',
+              background: 'linear-gradient(155deg, rgb(13 148 136 / 14%), transparent 60%), var(--color-canvas)',
               display: 'grid',
               gap: 12,
             }}

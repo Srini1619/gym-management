@@ -27,8 +27,8 @@
 
 .member-login-tabs button.is-selected {
   color: var(--color-cream);
-  background: linear-gradient(145deg, #3b82f6, #2563eb);
-  box-shadow: 0 6px 18px rgb(37 99 235 / 32%);
+  background: linear-gradient(145deg, #14b8a6, #0d9488);
+  box-shadow: 0 6px 18px rgb(13 148 136 / 32%);
 }
 
 .member-login-steps {
@@ -49,7 +49,7 @@
 }
 
 .member-login-steps svg {
-  color: #60a5fa;
+  color: #5eead4;
   flex: 0 0 auto;
 }
 
@@ -72,7 +72,7 @@
 .member-login-link-btn {
   border: 0;
   padding: 4px 0;
-  color: #60a5fa;
+  color: #5eead4;
   background: transparent;
   font-size: 10px;
   font-weight: 600;
@@ -86,7 +86,7 @@
 }
 
 .member-login-footer a {
-  color: #60a5fa;
+  color: #5eead4;
   font-weight: 700;
   text-decoration: none;
 }
@@ -120,14 +120,14 @@
 
 .member-portal-tab:hover {
   color: var(--color-cream);
-  border-color: rgb(59 130 246 / 40%);
+  border-color: rgb(20 184 166 / 40%);
 }
 
 .member-portal-tab.is-active {
   color: var(--color-cream);
   border-color: var(--color-primary-hover);
-  background: linear-gradient(145deg, rgb(37 99 235 / 32%), rgb(37 99 235 / 12%));
-  box-shadow: 0 6px 18px rgb(37 99 235 / 20%);
+  background: linear-gradient(145deg, rgb(13 148 136 / 32%), rgb(13 148 136 / 12%));
+  box-shadow: 0 6px 18px rgb(13 148 136 / 20%);
 }
 
 .member-portal-topbar-actions {

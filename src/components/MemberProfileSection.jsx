@@ -306,7 +306,7 @@ export default function MemberProfileSection({
             <p className="panel-kicker">Milestones</p>
             <h3>Streak Badges</h3>
           </div>
-          <Award size={17} style={{ color: '#60a5fa' }} aria-hidden="true" />
+          <Award size={17} style={{ color: '#5eead4' }} aria-hidden="true" />
         </div>
         <div className="profile-badges-grid">
           {STREAK_BADGES.map((badge) => {

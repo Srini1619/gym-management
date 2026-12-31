@@ -176,7 +176,7 @@ export default function SelfRegistrationPage({ supabase }) {
       width: 260,
       margin: 2,
       errorCorrectionLevel: 'H',
-      color: { dark: '#0C111B', light: '#EAF1FB' },
+      color: { dark: '#0b1210', light: '#f2efe9' },
     })
       .then((dataUrl) => {
         if (!cancelled) {
@@ -310,7 +310,7 @@ export default function SelfRegistrationPage({ supabase }) {
               email: fields.email || '',
               contact: phoneNumber,
             },
-            theme: { color: '#2563EB' },
+            theme: { color: '#0d9488' },
             modal: {
               ondismiss: resolve,
             },

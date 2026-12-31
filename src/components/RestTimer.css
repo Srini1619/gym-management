@@ -45,13 +45,13 @@
 
 .rest-ring-track {
   fill: none;
-  stroke: rgb(234 241 251 / 9%);
+  stroke: rgb(242 239 233 / 9%);
   stroke-width: 7;
 }
 
 .rest-ring-progress {
   fill: none;
-  stroke: #3b82f6;
+  stroke: #14b8a6;
   stroke-width: 7;
   stroke-linecap: round;
   transition: stroke-dashoffset 900ms linear, stroke 220ms ease;
@@ -80,7 +80,7 @@
 
 .rest-timer-readout small {
   margin-top: 3px;
-  color: #60a5fa;
+  color: #5eead4;
   font-size: 7px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -116,7 +116,7 @@
 .rest-preset-btn.is-active {
   color: var(--color-cream);
   border-color: var(--color-primary-hover);
-  background: rgb(37 99 235 / 22%);
+  background: rgb(13 148 136 / 22%);
 }
 
 .rest-timer-actions {

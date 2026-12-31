@@ -16,8 +16,8 @@
   border-radius: 999px;
   display: grid;
   place-items: center;
-  color: #eaf1fb;
-  background: #2563eb;
+  color: #f2efe9;
+  background: #0d9488;
   border: 1.5px solid var(--color-canvas);
   font-size: 9px;
   font-weight: 800;
@@ -31,8 +31,8 @@
   z-index: 80;
   width: min(340px, calc(100vw - 24px));
   border-radius: 12px;
-  border: 1px solid rgb(59 130 246 / 32%);
-  background: linear-gradient(165deg, #162033 0%, #0f1623 100%);
+  border: 1px solid rgb(20 184 166 / 32%);
+  background: linear-gradient(165deg, #162033 0%, #0f1815 100%);
   box-shadow: 0 24px 60px rgb(2 6 16 / 68%);
   overflow: hidden;
   animation: cobalt-modal-pop 200ms var(--ease-cobalt) both;
@@ -71,7 +71,7 @@
 }
 
 .admin-bell-item:hover {
-  background: rgb(37 99 235 / 12%);
+  background: rgb(13 148 136 / 12%);
 }
 
 .admin-bell-item:last-child {
@@ -85,8 +85,8 @@
   place-items: center;
   border-radius: 7px;
   flex: 0 0 auto;
-  color: #60a5fa;
-  background: rgb(37 99 235 / 18%);
+  color: #5eead4;
+  background: rgb(13 148 136 / 18%);
 }
 
 .admin-bell-icon.is-payment {

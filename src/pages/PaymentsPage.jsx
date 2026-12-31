@@ -386,7 +386,7 @@ export default function PaymentsPage({ supabase }) {
           name: member.full_name,
           contact: member.phone_number,
         },
-        theme: { color: '#2563EB' },
+        theme: { color: '#0d9488' },
         handler() {
           setScannerMessage('Payment received! Webhook will auto-record this GPay / UPI payment in a few seconds.')
           setTimeout(refreshAll, 2500)

@@ -16,8 +16,8 @@ export default function GymLogo({ size = 34, className = '', logoUrl: logoUrlOve
           height: size,
           borderRadius: Math.max(6, Math.round(size * 0.22)),
           objectFit: 'cover',
-          border: '1px solid rgb(59 130 246 / 45%)',
-          background: '#0C111B',
+          border: '1px solid rgb(20 184 166 / 45%)',
+          background: '#0b1210',
           flex: '0 0 auto',
         }}
       />
@@ -36,13 +36,13 @@ export default function GymLogo({ size = 34, className = '', logoUrl: logoUrlOve
     >
       <defs>
         <linearGradient id="gymCobaltBg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#3B82F6" />
-          <stop offset="55%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#1D4ED8" />
+          <stop offset="0%" stopColor="#14b8a6" />
+          <stop offset="55%" stopColor="#0d9488" />
+          <stop offset="100%" stopColor="#0f766e" />
         </linearGradient>
         <linearGradient id="gymPlateShine" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#EAF1FB" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#EAF1FB" stopOpacity="0.06" />
+          <stop offset="0%" stopColor="#f2efe9" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#f2efe9" stopOpacity="0.06" />
         </linearGradient>
       </defs>
       {/* Beveled hexagonal athletic plate */}
@@ -55,21 +55,21 @@ export default function GymLogo({ size = 34, className = '', logoUrl: logoUrlOve
       {/* Stylized kinetic barbell + chevron power mark */}
       <path
         d="M17 24V40M22.5 19.5V44.5M41.5 19.5V44.5M47 24V40"
-        stroke="#EAF1FB"
+        stroke="#f2efe9"
         strokeWidth="3.8"
         strokeLinecap="round"
       />
       <path
         d="M22.5 32H41.5"
-        stroke="#EAF1FB"
+        stroke="#f2efe9"
         strokeWidth="4.4"
         strokeLinecap="round"
       />
-      {/* Center lightning strength tick */}
+      {/* Center lightning strength tick in Warm Brass */}
       <path
         d="M32 23.5L29 31.5H35L32 40.5"
-        stroke="#0C111B"
-        strokeWidth="2.4"
+        stroke="#F59E0B"
+        strokeWidth="2.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

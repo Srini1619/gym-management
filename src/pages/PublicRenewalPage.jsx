@@ -84,7 +84,7 @@ export default function PublicRenewalPage({ memberId, supabase }) {
         name: upiSettings?.upi_payee_name || 'GYM Management',
         description: `Renew #${info.member.roll_number} — ${selectedPlan.name}`,
         order_id: data.orderId,
-        theme: { color: '#2563EB' },
+        theme: { color: '#0d9488' },
         handler(response) {
           setSuccess({
             plan: selectedPlan.name,

@@ -18,25 +18,25 @@
       -45deg,
       transparent,
       transparent 14px,
-      rgb(234 241 251 / 2%) 14px,
-      rgb(234 241 251 / 2%) 15px
+      rgb(242 239 233 / 2%) 14px,
+      rgb(242 239 233 / 2%) 15px
     ),
-    radial-gradient(ellipse 90% 60% at 50% 50%, rgb(37 99 235 / 16%), transparent 70%),
-    linear-gradient(180deg, #090e17 0%, #0c111b 52%, #080c14 100%);
+    radial-gradient(ellipse 90% 60% at 50% 50%, rgb(13 148 136 / 16%), transparent 70%),
+    linear-gradient(180deg, #090e17 0%, #0b1210 52%, #080c14 100%);
   will-change: transform;
 }
 
 .portal-shutter-left {
   left: 0;
-  border-right: 1px solid rgb(59 130 246 / 65%);
-  box-shadow: 10px 0 42px rgb(37 99 235 / 26%);
+  border-right: 1px solid rgb(20 184 166 / 65%);
+  box-shadow: 10px 0 42px rgb(13 148 136 / 26%);
   transform: translate3d(-102%, 0, 0);
 }
 
 .portal-shutter-right {
   right: 0;
-  border-left: 1px solid rgb(59 130 246 / 65%);
-  box-shadow: -10px 0 42px rgb(37 99 235 / 26%);
+  border-left: 1px solid rgb(20 184 166 / 65%);
+  box-shadow: -10px 0 42px rgb(13 148 136 / 26%);
   transform: translate3d(102%, 0, 0);
 }
 
@@ -72,12 +72,12 @@
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgb(59 130 246 / 95%) 25%,
-    #eaf1fb 50%,
-    rgb(59 130 246 / 95%) 75%,
+    rgb(20 184 166 / 95%) 25%,
+    #f2efe9 50%,
+    rgb(20 184 166 / 95%) 75%,
     transparent 100%
   );
-  box-shadow: 0 0 22px rgb(59 130 246 / 85%), 0 0 48px rgb(37 99 235 / 55%);
+  box-shadow: 0 0 22px rgb(20 184 166 / 85%), 0 0 48px rgb(13 148 136 / 55%);
   opacity: 0;
 }
 
@@ -122,12 +122,12 @@
   height: 72px;
   place-items: center;
   border-radius: 18px;
-  color: #eaf1fb;
-  background: linear-gradient(145deg, #3b82f6 0%, #2563eb 58%, #1d4ed8 100%);
-  border: 1px solid rgb(234 241 251 / 38%);
+  color: #f2efe9;
+  background: linear-gradient(145deg, #14b8a6 0%, #0d9488 58%, #0f766e 100%);
+  border: 1px solid rgb(242 239 233 / 38%);
   box-shadow:
-    0 0 0 1px rgb(59 130 246 / 45%),
-    0 16px 46px rgb(37 99 235 / 55%);
+    0 0 0 1px rgb(20 184 166 / 45%),
+    0 16px 46px rgb(13 148 136 / 55%);
 }
 
 .portal-transition.is-holding .portal-emblem {
@@ -140,7 +140,7 @@
   width: 104px;
   height: 104px;
   border-radius: 999px;
-  border: 1.5px dashed rgb(59 130 246 / 65%);
+  border: 1.5px dashed rgb(20 184 166 / 65%);
   animation: orbit-spin 4s linear infinite;
 }
 
@@ -150,7 +150,7 @@
   width: 72px;
   height: 72px;
   border-radius: 999px;
-  border: 2px solid rgb(59 130 246 / 80%);
+  border: 2px solid rgb(20 184 166 / 80%);
   opacity: 0;
   pointer-events: none;
 }
@@ -173,14 +173,14 @@
 }
 
 .portal-kicker {
-  color: #60a5fa;
+  color: #5eead4;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.2em;
 }
 
 .portal-title {
-  color: #eaf1fb;
+  color: #f2efe9;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: clamp(28px, 4.4vw, 44px);
   font-weight: 700;
@@ -189,7 +189,7 @@
 }
 
 .portal-subtitle {
-  color: #94a3b8;
+  color: #a3b3ad;
   font-size: 11px;
   font-weight: 500;
 }

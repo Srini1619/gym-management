@@ -9,9 +9,9 @@
   align-items: center;
   gap: 22px;
   padding: 24px;
-  border-color: rgb(59 130 246 / 32%);
+  border-color: rgb(20 184 166 / 32%);
   background:
-    radial-gradient(ellipse 65% 80% at 95% 10%, rgb(37 99 235 / 18%), transparent 65%),
+    radial-gradient(ellipse 65% 80% at 95% 10%, rgb(13 148 136 / 18%), transparent 65%),
     var(--color-panel);
 }
 
@@ -27,8 +27,8 @@
   height: 104px;
   border-radius: 999px;
   padding: 3px;
-  background: linear-gradient(145deg, #60a5fa, #2563eb, #1e3a8a);
-  box-shadow: 0 12px 32px rgb(37 99 235 / 32%);
+  background: linear-gradient(145deg, #5eead4, #0d9488, #115e59);
+  box-shadow: 0 12px 32px rgb(13 148 136 / 32%);
 }
 
 .profile-avatar-img,
@@ -40,7 +40,7 @@
   place-items: center;
   object-fit: cover;
   border: 3px solid var(--color-canvas);
-  background: #141d2e;
+  background: #14201c;
   color: var(--color-cream);
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 36px;
@@ -58,13 +58,13 @@
   border-radius: 999px;
   border: 2px solid var(--color-canvas);
   color: var(--color-cream);
-  background: #2563eb;
+  background: #0d9488;
   cursor: pointer;
   transition: transform 160ms ease, background-color 160ms ease;
 }
 
 .profile-camera-btn:hover:not(:disabled) {
-  background: #3b82f6;
+  background: #14b8a6;
   transform: scale(1.06);
 }
 
@@ -88,9 +88,9 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgb(59 130 246 / 45%);
+  border: 1px solid rgb(20 184 166 / 45%);
   color: #93c5fd;
-  background: rgb(37 99 235 / 16%);
+  background: rgb(13 148 136 / 16%);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -121,13 +121,13 @@
   text-align: right;
   padding: 8px 14px;
   border-radius: 10px;
-  border: 1px solid rgb(59 130 246 / 35%);
-  background: rgb(12 17 27 / 70%);
+  border: 1px solid rgb(20 184 166 / 35%);
+  background: rgb(11 18 16 / 70%);
 }
 
 .profile-points-hero strong {
   display: block;
-  color: #60a5fa;
+  color: #5eead4;
   font-family: 'Barlow Condensed', sans-serif;
   font-size: 34px;
   font-weight: 700;
@@ -158,13 +158,13 @@
   height: 7px;
   border-radius: 999px;
   overflow: hidden;
-  background: rgb(234 241 251 / 9%);
+  background: rgb(242 239 233 / 9%);
 }
 
 .profile-xp-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+  background: linear-gradient(90deg, #0d9488 0%, #5eead4 100%);
   transition: width 550ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -209,7 +209,7 @@
   margin-bottom: 4px;
 }
 
-.profile-stat-icon.is-cobalt { color: #60a5fa; background: rgb(37 99 235 / 16%); }
+.profile-stat-icon.is-cobalt { color: #5eead4; background: rgb(13 148 136 / 16%); }
 .profile-stat-icon.is-green { color: #4ade80; background: rgb(34 197 94 / 14%); }
 .profile-stat-icon.is-amber { color: #fcd34d; background: rgb(245 158 11 / 14%); }
 
@@ -290,15 +290,15 @@
 }
 
 .profile-cal-cell.is-present {
-  border-color: rgb(59 130 246 / 65%);
-  color: #eaf1fb;
-  background: linear-gradient(145deg, #3b82f6, #2563eb);
-  box-shadow: 0 4px 12px rgb(37 99 235 / 32%);
+  border-color: rgb(20 184 166 / 65%);
+  color: #f2efe9;
+  background: linear-gradient(145deg, #14b8a6, #0d9488);
+  box-shadow: 0 4px 12px rgb(13 148 136 / 32%);
 }
 
 .profile-cal-cell.is-today {
-  border: 1.5px solid #eaf1fb;
-  color: #eaf1fb;
+  border: 1.5px solid #f2efe9;
+  color: #f2efe9;
 }
 
 .profile-cal-cell.is-future {
@@ -329,12 +329,12 @@
 }
 
 .profile-cal-legend i.is-present {
-  border-color: #3b82f6;
-  background: #2563eb;
+  border-color: #14b8a6;
+  background: #0d9488;
 }
 
 .profile-cal-legend i.is-today {
-  border-color: #eaf1fb;
+  border-color: #f2efe9;
 }
 
 .profile-info-list {
@@ -389,8 +389,8 @@
 
 .profile-badge-card.is-unlocked {
   opacity: 1;
-  border-color: rgb(59 130 246 / 50%);
-  background: linear-gradient(155deg, rgb(37 99 235 / 18%), var(--color-canvas));
+  border-color: rgb(20 184 166 / 50%);
+  background: linear-gradient(155deg, rgb(13 148 136 / 18%), var(--color-canvas));
 }
 
 .profile-badge-card.is-unlocked:hover {
@@ -404,13 +404,13 @@
   place-items: center;
   border-radius: 999px;
   color: var(--color-secondary);
-  background: rgb(234 241 251 / 6%);
+  background: rgb(242 239 233 / 6%);
 }
 
 .profile-badge-card.is-unlocked .profile-badge-icon {
-  color: #eaf1fb;
-  background: linear-gradient(145deg, #3b82f6, #2563eb);
-  box-shadow: 0 6px 16px rgb(37 99 235 / 38%);
+  color: #f2efe9;
+  background: linear-gradient(145deg, #14b8a6, #0d9488);
+  box-shadow: 0 6px 16px rgb(13 148 136 / 38%);
 }
 
 .profile-badge-card strong {

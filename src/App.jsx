@@ -306,7 +306,7 @@ function AppShell({ session, onSignOut, supabaseClient }) {
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="breadcrumb">
-            <span>GYM Management</span>
+            <span>{brand.name}</span>
             <span className="breadcrumb-slash">/</span>
             <strong>{currentPage?.label}</strong>
           </div>

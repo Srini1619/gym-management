@@ -36,7 +36,7 @@ export default function UpiQrCard({
       width: 260,
       margin: 2,
       errorCorrectionLevel: 'H',
-      color: { dark: '#0C111B', light: '#EAF1FB' },
+      color: { dark: '#0b1210', light: '#f2efe9' },
     })
       .then((dataUrl) => {
         if (!cancelled) {

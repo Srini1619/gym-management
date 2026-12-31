@@ -204,8 +204,8 @@ export default function FitnessPlansPage({ supabase, userId }) {
                 style={{
                   padding: '10px 12px',
                   borderRadius: 8,
-                  border: '1px solid rgb(59 130 246 / 32%)',
-                  background: 'rgb(37 99 235 / 8%)',
+                  border: '1px solid rgb(20 184 166 / 32%)',
+                  background: 'rgb(13 148 136 / 8%)',
                 }}
               >
                 <strong style={{ color: 'var(--color-cream)', fontSize: 12 }}>{day.label} — {day.days}</strong>

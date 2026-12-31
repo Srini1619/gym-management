@@ -30,9 +30,9 @@
   height: 35px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid rgb(37 99 235 / 35%);
+  border: 1px solid rgb(13 148 136 / 35%);
   color: var(--color-primary-hover);
-  background: rgb(37 99 235 / 9%);
+  background: rgb(13 148 136 / 9%);
 }
 
 .settings-panel-heading .panel-kicker {
@@ -181,9 +181,9 @@
 
 .settings-pending-count {
   padding: 5px 8px;
-  border: 1px solid rgb(37 99 235 / 35%);
+  border: 1px solid rgb(13 148 136 / 35%);
   color: var(--color-primary-hover);
-  background: rgb(37 99 235 / 8%);
+  background: rgb(13 148 136 / 8%);
   font-size: 8px;
   font-weight: 700;
   white-space: nowrap;

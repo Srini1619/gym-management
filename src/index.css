@@ -6,33 +6,36 @@
 
 :root {
   font-family: 'Manrope Variable', 'Segoe UI', sans-serif;
-  color: #eaf1fb;
-  background: #0c111b;
+  color: #f2efe9;
+  background: #0b1210;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /* Midnight Cobalt — 3-Color Athletic System */
-  --color-canvas: #0c111b;
-  --color-sidebar: #0f1623;
-  --color-panel: #141d2e;
-  --color-panel-raised: #1b263b;
-  --color-rule: rgb(234 241 251 / 9%);
-  --color-rule-strong: rgb(59 130 246 / 38%);
-  --color-primary: #2563eb;
-  --color-primary-hover: #3b82f6;
-  --color-primary-tint: rgb(37 99 235 / 16%);
-  --color-gold: var(--color-primary);
-  --color-gold-muted: var(--color-primary-hover);
-  --color-cream: #eaf1fb;
-  --color-secondary: #94a3b8;
-  --color-subtle: #64748b;
+  /* Obsidian Emerald & Warm Brass — 3-Color Athletic System */
+  --color-canvas: #0b1210;
+  --color-sidebar: #0f1815;
+  --color-panel: #14201c;
+  --color-panel-raised: #1b2b26;
+  --color-rule: rgb(242 239 233 / 9%);
+  --color-rule-strong: rgb(20 184 166 / 40%);
+  --color-primary: #0d9488;
+  --color-primary-hover: #14b8a6;
+  --color-primary-bright: #5eead4;
+  --color-primary-tint: rgb(13 148 136 / 18%);
+  --color-accent: #f59e0b;
+  --color-accent-tint: rgb(245 158 11 / 14%);
+  --color-gold: var(--color-accent);
+  --color-gold-muted: #fbbf24;
+  --color-cream: #f2efe9;
+  --color-secondary: #a3b3ad;
+  --color-subtle: #6f827b;
   --color-green: #22c55e;
   --color-yellow: #f59e0b;
   --color-red: #f43f5e;
-  --shadow-card: 0 10px 30px rgb(3 7 18 / 38%);
-  --shadow-glow: 0 0 0 1px rgb(59 130 246 / 30%), 0 16px 38px rgb(37 99 235 / 16%);
+  --shadow-card: 0 12px 34px rgb(2 8 6 / 44%);
+  --shadow-glow: 0 0 0 1px rgb(20 184 166 / 32%), 0 18px 42px rgb(13 148 136 / 18%);
   --ease-cobalt: cubic-bezier(0.16, 1, 0.3, 1);
 
   font-optical-sizing: auto;
@@ -43,7 +46,7 @@
 }
 
 html {
-  scrollbar-color: #1e3a8a #0c111b;
+  scrollbar-color: #115e59 #0b1210;
   scrollbar-width: thin;
 }
 
@@ -53,17 +56,17 @@ html {
 }
 
 *::-webkit-scrollbar-track {
-  background: #0c111b;
+  background: #0b1210;
 }
 
 *::-webkit-scrollbar-thumb {
-  border: 2px solid #0c111b;
-  background: #1e3a8a;
+  border: 2px solid #0b1210;
+  background: #115e59;
   border-radius: 999px;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: #3b82f6;
+  background: #14b8a6;
 }
 
 body {
@@ -71,7 +74,10 @@ body {
   min-height: 100vh;
   margin: 0;
   color: var(--color-cream);
-  background: var(--color-canvas);
+  background:
+    radial-gradient(ellipse 65% 45% at 88% -6%, rgb(13 148 136 / 13%), transparent 62%),
+    radial-gradient(ellipse 48% 36% at 10% 102%, rgb(245 158 11 / 7%), transparent 62%),
+    var(--color-canvas);
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
@@ -112,6 +118,6 @@ a:focus-visible {
 }
 
 ::selection {
-  color: #eaf1fb;
-  background: #2563eb;
+  color: #f2efe9;
+  background: #0d9488;
 }

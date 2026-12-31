@@ -4,8 +4,8 @@
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse 68% 44% at 88% -8%, rgb(37 99 235 / 16%), transparent 62%),
-    radial-gradient(ellipse 46% 36% at 8% 100%, rgb(59 130 246 / 9%), transparent 60%),
+    radial-gradient(ellipse 68% 44% at 88% -8%, rgb(13 148 136 / 16%), transparent 62%),
+    radial-gradient(ellipse 46% 36% at 8% 100%, rgb(20 184 166 / 9%), transparent 60%),
     var(--color-canvas);
 }
 
@@ -19,7 +19,7 @@
   gap: 12px;
   padding: 12px clamp(16px, 4vw, 36px);
   border-bottom: 1px solid var(--color-rule);
-  background: rgb(12 17 27 / 86%);
+  background: rgb(11 18 16 / 86%);
   backdrop-filter: blur(14px);
 }
 
@@ -45,7 +45,7 @@
 }
 
 .mp-brand-copy strong span {
-  color: #60a5fa;
+  color: #5eead4;
 }
 
 .mp-brand-copy small {
@@ -105,8 +105,8 @@
   gap: 7px;
   padding: 7px 12px;
   border-radius: 999px;
-  border: 1px solid rgb(59 130 246 / 38%);
-  background: rgb(37 99 235 / 12%);
+  border: 1px solid rgb(20 184 166 / 38%);
+  background: rgb(13 148 136 / 12%);
   color: #93c5fd;
   font-size: 11px;
   font-weight: 700;
@@ -150,13 +150,13 @@
 
 .mp-nav-tab:hover {
   color: var(--color-cream);
-  background: rgb(234 241 251 / 5%);
+  background: rgb(242 239 233 / 5%);
 }
 
 .mp-nav-tab.is-active {
   color: var(--color-cream);
-  background: linear-gradient(145deg, #3b82f6, #2563eb);
-  box-shadow: 0 6px 18px rgb(37 99 235 / 32%);
+  background: linear-gradient(145deg, #14b8a6, #0d9488);
+  box-shadow: 0 6px 18px rgb(13 148 136 / 32%);
 }
 
 /* Balanced My Pass grid */
@@ -198,7 +198,7 @@
 }
 
 .mp-quick-tile:hover {
-  border-color: rgb(59 130 246 / 45%);
+  border-color: rgb(20 184 166 / 45%);
   transform: translateY(-2px);
 }
 
@@ -220,7 +220,7 @@
 }
 
 .mp-quick-tile span {
-  color: #60a5fa;
+  color: #5eead4;
   font-size: 9px;
   font-weight: 600;
 }
@@ -283,8 +283,8 @@
     gap: 4px;
     padding: 6px;
     border-radius: 16px;
-    border: 1px solid rgb(59 130 246 / 26%);
-    background: rgb(12 17 27 / 92%);
+    border: 1px solid rgb(20 184 166 / 26%);
+    background: rgb(11 18 16 / 92%);
     backdrop-filter: blur(18px);
     box-shadow: 0 18px 46px rgb(2 6 16 / 68%);
   }
@@ -305,7 +305,7 @@
   }
 
   .mp-mobile-tab.is-active {
-    color: #eaf1fb;
-    background: linear-gradient(145deg, rgb(37 99 235 / 42%), rgb(37 99 235 / 18%));
+    color: #f2efe9;
+    background: linear-gradient(145deg, rgb(13 148 136 / 42%), rgb(13 148 136 / 18%));
   }
 }

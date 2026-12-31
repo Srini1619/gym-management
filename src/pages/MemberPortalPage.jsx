@@ -341,7 +341,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           email: member.email || '',
           contact: member.phone_number,
         },
-        theme: { color: '#2563EB' },
+        theme: { color: '#0d9488' },
         handler() {
           setPayMessage('Payment received! Your GPay / UPI receipt will auto-update shortly.')
           setTimeout(reloadPortal, 2500)
@@ -417,10 +417,10 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
           justifyContent: 'space-between',
           gap: 14,
           flexWrap: 'wrap',
-          borderColor: isPunchedIn ? 'rgb(34 197 94 / 45%)' : 'rgb(59 130 246 / 38%)',
+          borderColor: isPunchedIn ? 'rgb(34 197 94 / 45%)' : 'rgb(20 184 166 / 38%)',
           background: isPunchedIn
             ? 'linear-gradient(135deg, rgb(34 197 94 / 10%), transparent 60%), var(--color-panel)'
-            : 'linear-gradient(135deg, rgb(37 99 235 / 12%), transparent 60%), var(--color-panel)',
+            : 'linear-gradient(135deg, rgb(13 148 136 / 12%), transparent 60%), var(--color-panel)',
         }}
       >
         <div style={{ display: 'grid', gap: 4, minWidth: 200 }}>
@@ -939,7 +939,7 @@ export default function MemberPortalPage({ supabase, userId, onSignOut }) {
                         {items.length > 0 && (
                           <div className="fitness-progress-ring" aria-label={`${pct}% completed`}>
                             <svg viewBox="0 0 64 64">
-                              <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(234 241 251 / 10%)" strokeWidth="6" />
+                              <circle cx="32" cy="32" r="26" fill="none" stroke="rgb(242 239 233 / 10%)" strokeWidth="6" />
                               <circle
                                 cx="32"
                                 cy="32"

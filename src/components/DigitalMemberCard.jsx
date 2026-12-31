@@ -17,7 +17,7 @@ export default function DigitalMemberCard({ member, stats, status, photoUrl }) {
     QRCode.toDataURL(String(member.roll_number), {
       width: 180,
       margin: 1,
-      color: { dark: '#0C111B', light: '#EAF1FB' },
+      color: { dark: '#0b1210', light: '#f2efe9' },
     })
       .then((url) => {
         if (!cancelled) setQrUrl(url)
@@ -76,7 +76,7 @@ export default function DigitalMemberCard({ member, stats, status, photoUrl }) {
                     height: 42,
                     borderRadius: '999px',
                     objectFit: 'cover',
-                    border: '2px solid #3B82F6',
+                    border: '2px solid #14b8a6',
                     flex: '0 0 auto',
                   }}
                 />
