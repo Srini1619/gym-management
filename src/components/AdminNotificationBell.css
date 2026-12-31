@@ -31,9 +31,9 @@
   z-index: 80;
   width: min(340px, calc(100vw - 24px));
   border-radius: 12px;
-  border: 1px solid rgb(20 184 166 / 32%);
-  background: linear-gradient(165deg, #162033 0%, #0f1815 100%);
-  box-shadow: 0 24px 60px rgb(2 6 16 / 68%);
+  border: 1px solid rgb(20 184 166 / 34%);
+  background: linear-gradient(165deg, #14201c 0%, #0f1815 100%);
+  box-shadow: 0 24px 60px rgb(2 8 6 / 72%);
   overflow: hidden;
   animation: cobalt-modal-pop 200ms var(--ease-cobalt) both;
 }
@@ -48,7 +48,7 @@
 
 .admin-bell-head strong {
   color: var(--color-cream);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .admin-bell-list {
@@ -107,14 +107,14 @@
 
 .admin-bell-text strong {
   color: var(--color-cream);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 650;
   line-height: 1.35;
 }
 
 .admin-bell-text small {
   color: var(--color-secondary);
-  font-size: 9px;
+  font-size: 10.5px;
 }
 
 .admin-bell-empty {
@@ -122,5 +122,16 @@
   padding: 20px 14px;
   text-align: center;
   color: var(--color-secondary);
-  font-size: 11px;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .admin-bell-panel {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top));
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 70dvh;
+  }
 }

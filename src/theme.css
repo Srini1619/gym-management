@@ -1860,6 +1860,46 @@ a.secondary-button:active {
     min-height: 38px;
   }
 
+  /* Prevent topbar crowding / avatar clipping on narrow phones */
+  .app-shell .topbar {
+    gap: 8px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .app-shell .topbar .search-field,
+  .app-shell .topbar-divider {
+    display: none;
+  }
+
+  .app-shell .topbar-tools {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .app-shell .breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-shell .breadcrumb > span:first-child,
+  .app-shell .breadcrumb-slash {
+    display: none;
+  }
+
+  .bg-style-menu {
+    position: fixed !important;
+    top: calc(64px + env(safe-area-inset-top)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-height: 68dvh !important;
+  }
+
   /* Compact Member Portal topbar on small phones */
   .mp-topbar {
     gap: 8px;

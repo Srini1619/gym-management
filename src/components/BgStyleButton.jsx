@@ -63,6 +63,7 @@ export default function BgStyleButton({ mode, onCycle, compact = false }) {
 
       {open && (
         <div
+          className="bg-style-menu"
           role="menu"
           aria-label="Background animation scenes"
           style={{
