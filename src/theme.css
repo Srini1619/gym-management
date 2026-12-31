@@ -1328,36 +1328,49 @@ html {
   }
 }
 
-/* Calm Midnight Cobalt startup loading card (replaces red error flash) */
+/* Calm Obsidian Emerald startup loading card */
 .auth-loading-card {
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: 14px;
-  padding: 40px 28px;
+  gap: 16px;
+  padding: 44px 32px;
+  border-color: rgb(20 184 166 / 28%);
+  background:
+    radial-gradient(circle at 50% 24%, rgb(13 148 136 / 16%), transparent 56%),
+    var(--color-panel);
 }
 
 .auth-loading-emblem {
   position: relative;
   display: grid;
-  width: 62px;
-  height: 62px;
+  width: 74px;
+  height: 74px;
+  margin: 0 auto;
   place-items: center;
 }
 
+.auth-loading-logo,
 .auth-loading-emblem .brand-mark {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  position: relative;
+  inset: auto;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  place-items: center;
+  border-radius: 14px;
+  z-index: 1;
 }
 
 .auth-loading-ring {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 2px solid rgb(20 184 166 / 18%);
+  border: 2.5px solid rgb(20 184 166 / 18%);
   border-top-color: #14b8a6;
-  animation: auth-spin 820ms linear infinite;
+  border-right-color: #f59e0b;
+  animation: auth-spin 880ms linear infinite;
 }
 
 .auth-loading-copy {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy, Edit3, Link2, Lock, LockOpen, Mail, MessageCircle, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
+import { Camera, Copy, Edit3, Link2, Lock, LockOpen, Mail, MessageCircle, Plus, Search, Trash2, UsersRound, X } from 'lucide-react'
 import {
   addDays,
   addMonths,
@@ -28,6 +28,7 @@ function createEmptyForm(registrationInquiry) {
     membership_start_date: registrationInquiry?.preferred_start_date ?? today,
     membership_end_date: '',
     membership_fees: '',
+    photo_path: '',
   }
 }
 
@@ -41,6 +42,7 @@ function getFormFromMember(member) {
     membership_start_date: member.membership_start_date,
     membership_end_date: member.membership_end_date,
     membership_fees: String(member.membership_fees),
+    photo_path: member.photo_path ?? '',
   }
 }
 
@@ -69,7 +71,49 @@ function MemberForm({
   const [plansState, setPlansState] = useState('loading')
   const [plansError, setPlansError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [photoUploading, setPhotoUploading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+
+  const photoPreviewUrl = form.photo_path && supabase
+    ? supabase.storage.from('member-photos').getPublicUrl(form.photo_path).data?.publicUrl || ''
+    : ''
+
+  async function handlePhotoUpload(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !supabase) return
+    setErrorMessage('')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setErrorMessage('Upload a JPG, PNG, or WebP photo for the member.')
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMessage('Member photo must be 2 MB or smaller.')
+      return
+    }
+
+    setPhotoUploading(true)
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+      const folder = member?.id || `new-${crypto.randomUUID()}`
+      const nextPath = `admin/${folder}/${Date.now()}.${ext}`
+      const { error: uploadError } = await supabase.storage
+        .from('member-photos')
+        .upload(nextPath, file, { upsert: true, contentType: file.type })
+      if (uploadError) {
+        throw new Error(uploadError.message)
+      }
+      setForm((current) => ({ ...current, photo_path: nextPath }))
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not upload photo. Apply migration 20261231000019_admin_member_photos.sql first.',
+      )
+    } finally {
+      setPhotoUploading(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -192,6 +236,7 @@ function MemberForm({
       phone_number: form.phone_number.trim(),
       email: form.email.trim() || null,
       membership_fees: Number(form.membership_fees),
+      photo_path: form.photo_path || null,
     }
 
     try {
@@ -351,6 +396,71 @@ function MemberForm({
               The inquiry is marked approved after the member is saved.
             </p>
           )}
+          <div
+            className="form-field-wide"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              padding: 12,
+              borderRadius: 10,
+              border: '1px solid var(--color-rule)',
+              background: 'var(--color-canvas)',
+            }}
+          >
+            {photoPreviewUrl ? (
+              <img
+                src={photoPreviewUrl}
+                alt={form.full_name || 'Member preview'}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: '999px',
+                  objectFit: 'cover',
+                  border: '2px solid var(--color-primary-hover)',
+                  flexShrink: 0,
+                }}
+              />
+            ) : (
+              <span
+                className="member-initials"
+                style={{ width: 56, height: 56, fontSize: 18, flexShrink: 0 }}
+                aria-hidden="true"
+              >
+                {(form.full_name || 'M').trim().slice(0, 1).toUpperCase()}
+              </span>
+            )}
+            <div style={{ display: 'grid', gap: 6, flex: 1, minWidth: 0 }}>
+              <strong style={{ fontSize: 12, color: 'var(--color-cream)' }}>
+                Member Profile Photo <small style={{ fontWeight: 500, color: 'var(--color-subtle)' }}>(Optional · JPG/PNG/WebP, max 2 MB)</small>
+              </strong>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <label className="secondary-button" style={{ cursor: photoUploading ? 'wait' : 'pointer', minHeight: 32, padding: '0 12px' }}>
+                  <Camera size={13} aria-hidden="true" />
+                  {photoUploading ? 'Uploading…' : photoPreviewUrl ? 'Change Photo' : 'Upload Photo'}
+                  <input
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={photoUploading || saving}
+                    hidden
+                    onChange={handlePhotoUpload}
+                    type="file"
+                  />
+                </label>
+                {photoPreviewUrl && (
+                  <button
+                    className="secondary-button"
+                    disabled={photoUploading || saving}
+                    onClick={() => setForm((current) => ({ ...current, photo_path: '' }))}
+                    style={{ minHeight: 32, padding: '0 12px' }}
+                    type="button"
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
           <label className="form-field form-field-wide">
             <span>Member name</span>
             <input
@@ -884,9 +994,18 @@ export default function MembersPage({
                   <tr key={member.id}>
                     <td>
                       <div className="table-member">
-                        <span className="member-initials" aria-hidden="true">
-                          {member.full_name.trim().slice(0, 1).toUpperCase()}
-                        </span>
+                        {member.photo_path && supabase ? (
+                          <img
+                            src={supabase.storage.from('member-photos').getPublicUrl(member.photo_path).data?.publicUrl || ''}
+                            alt={member.full_name}
+                            className="member-initials"
+                            style={{ objectFit: 'cover', border: '1px solid var(--color-primary-hover)' }}
+                          />
+                        ) : (
+                          <span className="member-initials" aria-hidden="true">
+                            {member.full_name.trim().slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
                         <span className="table-member-copy">
                           <strong>{member.full_name}</strong>
                           <small>{member.roll_number} · {member.phone_number}</small>
