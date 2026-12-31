@@ -818,7 +818,7 @@ export default function App() {
   return (
     <GymBrandProvider supabase={supabase}>
       <AmbientBackground mode={bgMode} />
-      <KineticPolish />
+      <KineticPolish enabled={bgMode !== 'off'} />
       {view}
       <PortalTransition phase={transition.phase} kind={transition.kind} />
     </GymBrandProvider>

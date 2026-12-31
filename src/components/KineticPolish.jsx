@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import './KineticPolish.css'
 
-export default function KineticPolish() {
+export default function KineticPolish({ enabled = true }) {
   const glowRef = useRef(null)
 
   useEffect(() => {
+    if (!enabled) return undefined
     const prefersReduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,7 +62,9 @@ export default function KineticPolish() {
         if (rafId) window.cancelAnimationFrame(rafId)
       }
     }
-  }, [])
+  }, [enabled])
+
+  if (!enabled) return null
 
   return (
     <>
