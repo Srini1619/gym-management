@@ -1425,3 +1425,264 @@ html {
     transition: none !important;
   }
 }
+
+/* ============================================================
+   Aesthetic Ambient Background Animations & Readability Upgrade
+   Applies across Dashboard, Members, Payments, Attendance, etc.
+   ============================================================ */
+@keyframes workspace-aurora-a {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.12);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(-2%, 8%, 0) scale(1.04);
+    opacity: 0.78;
+  }
+}
+
+@keyframes workspace-aurora-b {
+  0% {
+    transform: translate3d(4%, 4%, 0) scale(1.06);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translate3d(-6%, -4%, 0) scale(0.96);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(2%, -6%, 0) scale(1.08);
+    opacity: 0.68;
+  }
+}
+
+@keyframes workspace-page-rise {
+  from {
+    opacity: 0.01;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.app-shell .main-content,
+.mp-shell {
+  position: relative;
+  overflow-x: clip;
+  isolation: isolate;
+}
+
+.app-shell .main-content::before,
+.mp-shell::before {
+  content: '';
+  position: fixed;
+  z-index: -2;
+  inset: -12% -10%;
+  pointer-events: none;
+  background:
+    radial-gradient(36rem 28rem at 82% 14%, rgb(13 148 136 / 16%), transparent 68%),
+    radial-gradient(28rem 24rem at 18% 82%, rgb(245 158 11 / 9%), transparent 70%);
+  animation: workspace-aurora-a 19s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.app-shell .main-content::after,
+.mp-shell::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 24% 30%, rgb(20 184 166 / 11%), transparent 28rem),
+    radial-gradient(rgb(242 239 233 / 4.5%) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+  mask-image: linear-gradient(180deg, rgb(0 0 0 / 55%), rgb(0 0 0 / 16%) 75%, transparent 100%);
+  animation: workspace-aurora-b 26s ease-in-out infinite alternate;
+}
+
+.app-shell .dashboard-content {
+  position: relative;
+  z-index: 1;
+  animation: workspace-page-rise 360ms var(--ease-cobalt) both;
+}
+
+/* Unified Typography & Gentle Size Bump for Effortless Readability */
+.app-shell,
+.mp-shell,
+.public-site,
+.auth-layout {
+  font-family: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
+}
+
+.app-shell .brand-name,
+.dashboard-content .welcome-row h1,
+.dashboard-content .panel-heading h2,
+.dashboard-content h2,
+.dashboard-content .metric-value,
+.mp-hero-row h1,
+.member-dialog h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.app-shell .nav-item {
+  font-size: 13.5px;
+  font-weight: 550;
+  min-height: 44px;
+}
+
+.app-shell .nav-caption {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+
+.app-shell .breadcrumb {
+  font-size: 12px;
+}
+
+.app-shell .breadcrumb strong {
+  color: var(--color-cream);
+}
+
+.app-shell .admin-name {
+  font-size: 12px;
+}
+
+.app-shell .admin-name small {
+  font-size: 10.5px;
+}
+
+.dashboard-content .welcome-row h1 {
+  font-size: clamp(28px, 2.6vw, 38px);
+}
+
+.dashboard-content .welcome-subtitle {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--color-secondary);
+}
+
+.dashboard-content .panel-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  color: var(--color-primary-bright);
+}
+
+.dashboard-content .panel-heading h2,
+.dashboard-content .panel h2 {
+  font-size: 19px;
+}
+
+.dashboard-content .metric-heading {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dashboard-content .metric-value {
+  font-size: clamp(26px, 2.2vw, 34px);
+}
+
+.dashboard-content .metric-footnote {
+  font-size: 11.5px;
+}
+
+/* Crisp Emerald-Obsidian Tables + Slightly Larger Text */
+.dashboard-content .members-table-wrap {
+  scrollbar-color: #115e59 #0b1210;
+}
+
+.dashboard-content .members-table-wrap::-webkit-scrollbar-track {
+  background: #0b1210;
+}
+
+.dashboard-content .members-table-wrap::-webkit-scrollbar-thumb {
+  border-color: #0b1210;
+  background: #115e59;
+  border-radius: 999px;
+}
+
+.dashboard-content .members-table th {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--color-secondary);
+  background: rgb(11 18 16 / 75%);
+}
+
+.dashboard-content .members-table td {
+  font-size: 12.5px;
+  color: var(--color-cream);
+  border-top-color: var(--color-rule);
+}
+
+.dashboard-content .members-table td small {
+  font-size: 11px;
+  color: var(--color-secondary);
+}
+
+.dashboard-content .members-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.dashboard-content .members-table tbody tr:hover {
+  background: rgb(20 184 166 / 7%);
+}
+
+.dashboard-content .table-message {
+  font-size: 13px;
+}
+
+.dashboard-content .membership-status {
+  font-size: 11px;
+}
+
+.app-shell .primary-button,
+.app-shell .secondary-button,
+.mp-shell .primary-button,
+.mp-shell .secondary-button {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app-shell .form-field > span,
+.mp-shell .form-field > span {
+  font-size: 12px;
+  color: var(--color-secondary);
+}
+
+.app-shell .form-field input,
+.app-shell .form-field select,
+.app-shell .form-field textarea,
+.mp-shell .form-field input,
+.mp-shell .form-field select,
+.mp-shell .form-field textarea {
+  font-size: 13.5px;
+}
+
+.app-shell .settings-copy {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.app-shell .panel,
+.app-shell .metric-card,
+.mp-shell .panel {
+  border-radius: 14px;
+  backdrop-filter: blur(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .main-content::before,
+  .app-shell .main-content::after,
+  .mp-shell::before,
+  .mp-shell::after,
+  .app-shell .dashboard-content {
+    animation: none !important;
+  }
+}
