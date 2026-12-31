@@ -44,6 +44,7 @@ import AmbientBackground from './components/AmbientBackground'
 import { GymBrandProvider } from './components/GymBrandContext'
 import { useGymBrand } from './components/useGymBrand'
 import GymLogo from './components/GymLogo'
+import KineticPolish from './components/KineticPolish'
 import PortalTransition from './components/PortalTransition'
 import SoundToggleButton from './components/SoundToggleButton'
 import { splitBrandName } from './lib/brand'
@@ -798,6 +799,7 @@ export default function App() {
   return (
     <GymBrandProvider supabase={supabase}>
       <AmbientBackground />
+      <KineticPolish />
       {view}
       <PortalTransition phase={transition.phase} kind={transition.kind} />
     </GymBrandProvider>
