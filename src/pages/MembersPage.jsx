@@ -1218,7 +1218,7 @@ export default function MembersPage({
               <a
                 className="primary-button"
                 href={`https://wa.me/${normalizeWhatsAppApiPhone(activationModal.phoneNumber)}?text=${encodeURIComponent(
-                  `Hi ${activationModal.memberName}, welcome to GYM Management! Tap this private link to activate your Member Portal and create your password:\n${activationModal.actionLink}`,
+                  `Hi ${activationModal.memberName}, welcome to GYM Manager! Tap this private link to activate your Member Portal and create your password:\n${activationModal.actionLink}`,
                 )}`}
                 rel="noreferrer"
                 target="_blank"

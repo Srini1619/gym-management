@@ -23,7 +23,7 @@ const COPY_BY_KIND = {
     subtitle: 'Launching punch scanner…',
   },
   home: {
-    kicker: 'GYM MANAGEMENT',
+    kicker: 'GYM MANAGER',
     title: 'BACK HOME',
     subtitle: 'Loading main floor…',
   },

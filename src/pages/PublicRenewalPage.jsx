@@ -81,7 +81,7 @@ export default function PublicRenewalPage({ memberId, supabase }) {
         key: data.keyId,
         amount: data.amount,
         currency: data.currency || 'INR',
-        name: upiSettings?.upi_payee_name || 'GYM Management',
+        name: upiSettings?.upi_payee_name || 'GYM Manager',
         description: `Renew #${info.member.roll_number} — ${selectedPlan.name}`,
         order_id: data.orderId,
         theme: { color: '#0d9488' },
@@ -106,7 +106,7 @@ export default function PublicRenewalPage({ memberId, supabase }) {
       <header className="join-header">
         <a className="join-brand" href="/">
           <span className="join-brand-mark"><Dumbbell size={20} aria-hidden="true" /></span>
-          <span>GYM<span> MANAGEMENT</span></span>
+          <span>GYM<span> MANAGER</span></span>
         </a>
         <a className="join-back-link" href="/"><ArrowLeft size={15} aria-hidden="true" /> Gym home</a>
       </header>

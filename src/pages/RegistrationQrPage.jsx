@@ -269,7 +269,7 @@ export default function RegistrationQrPage({ supabase, userId }) {
       </div>
 
       <section className="registration-poster" aria-hidden="true">
-        <div className="poster-brand"><Dumbbell size={24} aria-hidden="true" /> GYM MANAGEMENT</div>
+        <div className="poster-brand"><Dumbbell size={24} aria-hidden="true" /> GYM MANAGER</div>
         <div className="poster-rule" />
         <h1>Scan to join</h1>
         <p>Start your membership request with us.</p>

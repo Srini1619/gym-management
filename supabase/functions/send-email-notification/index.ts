@@ -36,7 +36,7 @@ function buildRow(label: string, value: string, highlight = false) {
 function buildEmailHtml(
   eventType: string,
   data: Record<string, unknown>,
-  gymName = 'GYM Management',
+  gymName = 'GYM Manager',
 ) {
   const safeGym = escapeHtml(gymName)
   const name = escapeHtml(String(data.memberName || data.fullName || 'Member'))
@@ -147,7 +147,7 @@ Deno.serve(async (request) => {
         })
       : null
 
-    let gymName = 'GYM Management'
+    let gymName = 'GYM Manager'
     let configuredOwnerEmail = ''
     if (serviceClient) {
       const { data: brandRow } = await serviceClient

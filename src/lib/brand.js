@@ -1,5 +1,5 @@
 export const DEFAULT_BRAND = {
-  name: 'GYM Management',
+  name: 'GYM Manager',
   tagline: 'Train with intent',
   phone: '',
   email: '',

@@ -51,7 +51,7 @@ export async function readMemberWorkbook(file) {
 export async function createWorkbookBuffer({ sheetName, columns, rows }) {
   const ExcelJS = (await import('exceljs')).default
   const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'GYM Management'
+  workbook.creator = 'GYM Manager'
   workbook.created = new Date()
 
   const worksheet = workbook.addWorksheet(sheetName)

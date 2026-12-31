@@ -179,7 +179,7 @@ export default function CheckInQrPage({ supabase }) {
       </div>
 
       <section className="registration-poster checkin-poster" aria-hidden="true">
-        <div className="poster-brand"><Dumbbell size={24} aria-hidden="true" /> GYM MANAGEMENT</div>
+        <div className="poster-brand"><Dumbbell size={24} aria-hidden="true" /> GYM MANAGER</div>
         <div className="poster-rule" />
         <h1>Scan to check in</h1>
         <p>Enter a roll number such as 100 or your registered phone number.</p>

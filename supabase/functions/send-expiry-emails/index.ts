@@ -92,7 +92,7 @@ Deno.serve(async (request) => {
     .select('public_base_url,gym_name')
     .eq('id', true)
     .maybeSingle()
-  const gymName = String(settings?.gym_name || '').trim() || 'GYM Management'
+  const gymName = String(settings?.gym_name || '').trim() || 'GYM Manager'
   const safeGym = escapeHtml(gymName.toUpperCase())
   const baseUrl = String(settings?.public_base_url || 'https://gym-management-inky-psi.vercel.app').replace(/\/+$/, '')
 
