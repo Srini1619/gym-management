@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Bell, Check, CircleAlert, Copy, CreditCard, Mail, RefreshCw, Save, ShieldCheck, Webhook, X } from 'lucide-react'
+import { Bell, Check, CircleAlert, Copy, CreditCard, MessageCircle, RefreshCw, Save, ShieldCheck, Webhook, X } from 'lucide-react'
 import GymBrandSettingsPanel from '../components/GymBrandSettingsPanel'
 import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate } from '../lib/membership'
+import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import { validateRazorpaySettings, validateUpiSettings } from '../lib/upi'
-import { buildInvoiceEmailData } from '../lib/whatsapp'
+import {
+  buildGymInvoiceParams,
+  isWhatsAppSendSuccessful,
+  whatsappFunctionErrorMessage,
+} from '../lib/whatsapp'
 import '../Modules.css'
 import './SettingsPage.css'
 
@@ -34,10 +39,6 @@ export default function SettingsPage({ supabase, userId }) {
   const [razorpayMessage, setRazorpayMessage] = useState('')
   const [razorpaySaving, setRazorpaySaving] = useState(false)
   const [webhookCopied, setWebhookCopied] = useState('')
-  const [freeTestBusy, setFreeTestBusy] = useState(false)
-  const [testEmailTarget, setTestEmailTarget] = useState('')
-  const [freeTestMessage, setFreeTestMessage] = useState('')
-  const [freeTestError, setFreeTestError] = useState('')
   const [requests, setRequests] = useState([])
   const [requestsState, setRequestsState] = useState(supabase ? 'loading' : 'unconfigured')
   const [requestsError, setRequestsError] = useState('')
@@ -254,35 +255,6 @@ export default function SettingsPage({ supabase, userId }) {
     }
   }
 
-  async function sendTestEmailAlert() {
-    if (!supabase) return
-    const target = testEmailTarget.trim()
-    if (!target || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(target)) {
-      setFreeTestError('Enter your email address to send a test receipt.')
-      return
-    }
-    setFreeTestBusy(true)
-    setFreeTestError('')
-    setFreeTestMessage('')
-    try {
-      const { data, error } = await supabase.functions.invoke('send-email-notification', {
-        body: { to: target, eventType: 'test_email', data: {} },
-      })
-      if (error) {
-        throw new Error(error.message || 'Could not reach email notification function.')
-      }
-      if (data?.skipped) {
-        setFreeTestError(data.message || 'Set BREVO_API_KEY (no domain needed) or RESEND_API_KEY in Supabase secrets first.')
-        return
-      }
-      setFreeTestMessage(`Test email delivered to ${target} via ${data?.provider || 'email'}! Check your inbox.`)
-    } catch (err) {
-      setFreeTestError(err instanceof Error ? err.message : 'Test email failed.')
-    } finally {
-      setFreeTestBusy(false)
-    }
-  }
-
   async function reviewRequest(request, approve) {
     const message = approve
       ? `Confirm you verified UTR ${request.transaction_id} in the gym's UPI account and want to enroll ${request.full_name}?`
@@ -318,75 +290,46 @@ export default function SettingsPage({ supabase, userId }) {
 
       const member = data.member
       const payment = data.payment
-      const recipientEmail = String(member.email || request.email || '').trim()
-
-      // Non-blocking owner alert email
-      supabase.functions.invoke('send-email-notification', {
-        body: {
-          eventType: 'owner_payment_alert',
-          data: {
-            memberName: member.full_name,
-            plan: member.membership_plan,
-            amount: Number(payment.amount),
-            receiptNumber: payment.receipt_number,
-          },
-        },
-      }).catch(() => {})
-
-      if (!recipientEmail) {
+      const waPhone = normalizeWhatsAppApiPhone(member.phone_number || request.phone_number)
+      if (!/^\d{8,15}$/.test(waPhone)) {
         setReviewMessage(
-          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. (No email on file — invoice link is ready in Payments.)`,
+          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. (Invalid phone for WhatsApp.)`,
         )
         return
       }
 
       try {
-        let invoicePayload = {
-          memberName: member.full_name,
-          rollNumber: String(member.roll_number),
-          plan: member.membership_plan,
-          amountPaid: Number(payment.amount),
-          planAmount: Number(payment.amount),
-          pendingDue: 0,
-          receiptNumber: payment.receipt_number,
-          invoiceUrl: `${window.location.origin}/invoice/${encodeURIComponent(member.id)}`,
-        }
-        const { data: invoice } = await supabase.rpc('get_public_invoice', {
+        const { data: invoice, error: invError } = await supabase.rpc('get_public_invoice', {
           p_member_id: member.id,
         })
-        if (invoice?.member) {
-          invoicePayload = buildInvoiceEmailData(
-            invoice,
-            window.location.origin,
-            payment.receipt_number,
-          )
+        if (invError || !invoice?.member) {
+          throw new Error(invError?.message || 'Invoice details could not be loaded.')
         }
-        const { data: emailResult, error: emailError } = await supabase.functions.invoke(
-          'send-email-notification',
-          {
-            body: {
-              to: recipientEmail,
-              eventType: 'invoice',
-              data: invoicePayload,
-            },
+        const { data: waResult, error: waError } = await supabase.functions.invoke('send-whatsapp', {
+          body: {
+            phone: waPhone,
+            templateName: 'gym_invoice',
+            languageCode: 'en',
+            params: buildGymInvoiceParams(invoice, window.location.origin),
           },
-        )
-        if (emailError) {
-          throw new Error(emailError.message)
+        })
+        if (waError) {
+          throw new Error(await whatsappFunctionErrorMessage(waError))
         }
-        if (emailResult?.skipped) {
-          setReviewMessage(
-            `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. Email skipped: ${emailResult.message || 'Configure RESEND_API_KEY.'}`,
+        if (!isWhatsAppSendSuccessful(waResult)) {
+          throw new Error(
+            typeof waResult?.message === 'string'
+              ? waResult.message
+              : 'Meta WhatsApp did not confirm the invoice message.',
           )
-          return
         }
         setReviewMessage(
-          `Membership #${member.roll_number} is active. Receipt ${payment.receipt_number} was recorded and the 10-field invoice email was sent to ${recipientEmail}.`,
+          `Membership #${member.roll_number} is active. Receipt ${payment.receipt_number} was recorded and the WhatsApp invoice was sent.`,
         )
       } catch (error) {
-        console.error('UPI membership was activated, but the invoice email could not be confirmed:', error)
+        console.error('UPI membership was activated, but the WhatsApp invoice could not be confirmed:', error)
         setReviewMessage(
-          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. Invoice email could not be confirmed.`,
+          `Membership #${member.roll_number} is active and receipt ${payment.receipt_number} was recorded. WhatsApp invoice could not be confirmed.`,
         )
       }
     } catch (error) {
@@ -588,64 +531,39 @@ export default function SettingsPage({ supabase, userId }) {
         </form>
       </section>
 
-      <section className="panel settings-panel" aria-labelledby="free-alerts-heading">
+      <section className="panel settings-panel" aria-labelledby="wa-alerts-heading">
         <div className="settings-panel-heading">
-          <span className="settings-panel-icon"><Bell size={18} aria-hidden="true" /></span>
+          <span className="settings-panel-icon"><MessageCircle size={18} aria-hidden="true" /></span>
           <div>
-            <p className="panel-kicker">₹0 Forever · Simple & Reliable</p>
-            <h2 id="free-alerts-heading">Email & In-App Notifications</h2>
+            <p className="panel-kicker">Meta WhatsApp Cloud API · 3 Approved Templates</p>
+            <h2 id="wa-alerts-heading">WhatsApp Automation</h2>
           </div>
           <span className="settings-status-pill is-live">Active</span>
         </div>
         <p className="settings-copy">
-          In-app bell notifications work immediately in the Admin top bar. For instant emails to <strong>all gym members</strong> with zero custom domain, add your free <strong>Brevo</strong> API key (300 emails/day free from brevo.com) in Supabase secrets — Resend stays as automatic fallback.
+          All membership notifications (welcome, invoice &amp; daily 9:00 AM IST expiry reminders) are sent automatically via{' '}
+          <strong>WhatsApp</strong> (language: <code>en</code>). Notification emails are turned off —{' '}
+          <strong>Forgot Password &amp; Portal Login</strong> emails still work automatically via Supabase Auth.
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
           <div className="settings-webhook-box">
             <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Mail size={13} aria-hidden="true" /> Brevo Email (No Domain Needed)
+              <MessageCircle size={13} aria-hidden="true" /> 1. Welcome (<code>gym_welcome</code>)
             </strong>
-            <span>Free 300 emails/day from brevo.com using your verified Gmail.</span>
-            <code>BREVO_API_KEY</code>
-            <code>BREVO_FROM_EMAIL</code>
-            <code>ADMIN_ALERT_EMAIL</code>
+            <span>Sent automatically on /join submission with member name &amp; plan.</span>
           </div>
           <div className="settings-webhook-box">
             <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Bell size={13} aria-hidden="true" /> In-App & PWA Push Alerts
+              <MessageCircle size={13} aria-hidden="true" /> 2. Invoice (<code>gym_invoice</code>)
             </strong>
-            <span>Admin bell icon is live now. Members tap &ldquo;Alerts&rdquo; in Member Portal for lock-screen notifications.</span>
+            <span>10-field receipt sent on Add Member, Inquiry Approval, UTR Verify, Payments &amp; Razorpay capture.</span>
           </div>
-        </div>
-        {freeTestError && <div className="data-notice data-notice-error" role="alert"><strong>{freeTestError}</strong></div>}
-        {freeTestMessage && <div className="data-notice settings-success" role="status"><strong>{freeTestMessage}</strong></div>}
-        <div className="settings-form-actions" style={{ flexWrap: 'wrap' }}>
-          <input
-            aria-label="Test email address"
-            type="email"
-            placeholder="your-email@gmail.com"
-            value={testEmailTarget}
-            onChange={(e) => setTestEmailTarget(e.target.value)}
-            style={{
-              minHeight: 36,
-              minWidth: 220,
-              padding: '0 10px',
-              borderRadius: 6,
-              border: '1px solid var(--color-rule)',
-              color: 'var(--color-cream)',
-              background: 'var(--color-canvas)',
-              fontSize: 12,
-            }}
-          />
-          <button
-            className="primary-button"
-            disabled={!supabase || freeTestBusy}
-            onClick={sendTestEmailAlert}
-            type="button"
-          >
-            <Mail size={14} aria-hidden="true" />
-            {freeTestBusy ? 'Sending test…' : 'Send Test Email'}
-          </button>
+          <div className="settings-webhook-box">
+            <strong style={{ color: 'var(--color-cream)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Bell size={13} aria-hidden="true" /> 3. Daily Expiry (<code>gym_expiry</code>)
+            </strong>
+            <span>Runs automatically every day at 09:00 AM IST (03:30 UTC). Track logs in WhatsApp Alerts tab.</span>
+          </div>
         </div>
       </section>
 

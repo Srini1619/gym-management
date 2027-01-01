@@ -1,5 +1,4 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { isEmailProviderConfigured, sendEmail } from '../_shared/email.ts'
 import { corsHeaders, jsonResponse } from '../_shared/http.ts'
 
 async function verifySignature(rawBody: string, signatureHex: string, secret: string) {
@@ -52,39 +51,20 @@ function durationDays(startIso: string, endIso: string) {
   return Math.floor((end - start) / 86_400_000) + 1
 }
 
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
+function normalizePhone(value: string) {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  return digits.length === 10 ? `91${digits}` : digits
 }
 
-function buildEmailRow(label: string, value: string, highlight = false) {
-  return `<tr>
-    <td style="padding:7px 0;color:#94a3b8;border-bottom:1px solid rgba(234,241,251,0.08);">${escapeHtml(label)}</td>
-    <td style="padding:7px 0;text-align:right;color:${highlight ? '#60a5fa' : '#eaf1fb'};font-weight:700;border-bottom:1px solid rgba(234,241,251,0.08);">${escapeHtml(value)}</td>
-  </tr>`
-}
-
-async function sendInvoiceEmail(
+async function sendInvoiceWhatsApp(
   serviceClient: ReturnType<typeof createClient>,
   memberId: string,
   originBase: string,
-  receiptNumber: string,
-  gymName = 'The Royal Fitness Manager',
 ) {
-  if (!isEmailProviderConfigured() || !memberId) {
-    return { skipped: 'missing_email_provider' }
-  }
-
-  const { data: contactRow } = await serviceClient
-    .from('members')
-    .select('email')
-    .eq('id', memberId)
-    .maybeSingle()
-  const toEmail = String(contactRow?.email ?? '').trim().toLowerCase()
-  if (!toEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(toEmail)) {
-    return { skipped: 'no_member_email' }
+  const token = Deno.env.get('WHATSAPP_TOKEN')?.trim() ?? ''
+  const phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID')?.trim() ?? ''
+  if (!token || !phoneId || !memberId) {
+    return { skipped: 'missing_whatsapp_credentials' }
   }
 
   const { data: invoice, error: invError } = await serviceClient.rpc('get_public_invoice', {
@@ -95,55 +75,59 @@ async function sendInvoiceEmail(
   }
 
   const member = invoice.member
+  const { data: contactRow } = await serviceClient
+    .from('members')
+    .select('phone_number')
+    .eq('id', memberId)
+    .maybeSingle()
+  const phone = normalizePhone(contactRow?.phone_number ?? '')
+  if (!/^\d{8,15}$/.test(phone)) {
+    return { skipped: 'invalid_phone' }
+  }
+
   const invoiceUrl = `${originBase.replace(/\/+$/, '')}/invoice/${encodeURIComponent(member.id)}`
-  const planName = String(invoice.plan?.name || member.membership_plan)
-  const duration = `${durationDays(member.membership_start_date, member.membership_end_date)} Days`
-  const rows = [
-    buildEmailRow('Member ID', String(member.roll_number)),
-    buildEmailRow('Plan Name', planName),
-    buildEmailRow('Duration', duration),
-    buildEmailRow('Start Date', formatDate(member.membership_start_date)),
-    buildEmailRow('End Date', formatDate(member.membership_end_date)),
-    buildEmailRow('Amount Paid', formatCurrency(Number(invoice.amount_paid || 0)), true),
-    buildEmailRow('Plan Amount', formatCurrency(Number(invoice.plan_amount || 0))),
-    buildEmailRow('Total Pending Due', formatCurrency(Number(invoice.pending_due || 0))),
-  ].join('')
+  const params = [
+    String(member.full_name),
+    invoiceUrl,
+    `#${member.roll_number}`,
+    String(invoice.plan?.name || member.membership_plan),
+    `${durationDays(member.membership_start_date, member.membership_end_date)} days`,
+    formatDate(member.membership_start_date),
+    formatDate(member.membership_end_date),
+    formatCurrency(Number(invoice.amount_paid || 0)),
+    formatCurrency(Number(invoice.plan_amount || 0)),
+    formatCurrency(Number(invoice.pending_due || 0)),
+  ]
 
-  const safeGym = escapeHtml(gymName.toUpperCase())
-  const html = `
-  <div style="margin:0;padding:28px;background:#0c111b;font-family:Segoe UI,Arial,sans-serif;color:#eaf1fb;">
-    <div style="max-width:520px;margin:0 auto;border:1px solid rgba(59,130,246,0.35);border-radius:12px;background:#141d2e;padding:28px;">
-      <p style="margin:0 0 8px;color:#60a5fa;font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;">${safeGym}</p>
-      <h1 style="margin:0 0 10px;font-size:24px;color:#eaf1fb;">Hi ${escapeHtml(String(member.full_name))},</h1>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#cbd5e1;">Here&rsquo;s your invoice${receiptNumber ? ` (Receipt ${escapeHtml(receiptNumber)})` : ''},</p>
-      <div style="margin:0 0 18px;padding:12px 14px;border-radius:8px;background:#0c111b;border:1px solid rgba(59,130,246,0.28);">
-        <p style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#60a5fa;">PDF Invoice Link</p>
-        <a href="${invoiceUrl}" style="font-size:12px;color:#eaf1fb;word-break:break-all;text-decoration:underline;">${escapeHtml(invoiceUrl)}</a>
-      </div>
-      <table style="width:100%;border-collapse:collapse;margin:0 0 20px;font-size:13px;">${rows}</table>
-      <a href="${invoiceUrl}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#2563eb;color:#eaf1fb;text-decoration:none;font-size:13px;font-weight:700;">Open / Print PDF Invoice</a>
-      <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#cbd5e1;">Regards,<br/><strong style="color:#eaf1fb;">${safeGym}</strong></p>
-    </div>
-  </div>`
-
-  const result = await sendEmail({
-    to: toEmail,
-    subject: `${gymName} — Payment Receipt & Invoice${receiptNumber ? ` (${receiptNumber})` : ''}`,
-    html,
-    senderName: gymName,
+  const metaResp = await fetch(`https://graph.facebook.com/v25.0/${phoneId}/messages`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: phone,
+      type: 'template',
+      template: {
+        name: 'gym_invoice',
+        language: { code: 'en' },
+        components: [
+          {
+            type: 'body',
+            parameters: params.map((text) => ({ type: 'text', text })),
+          },
+        ],
+      },
+    }),
   })
 
-  await serviceClient.from('free_notification_logs').insert({
-    channel: 'email',
-    event_type: 'invoice',
-    recipient: toEmail,
-    status: result.sent ? 'sent' : result.skipped ? 'skipped' : 'failed',
-    detail: result.sent
-      ? `${result.provider}:${result.id}`
-      : String(result.error || `HTTP ${result.status ?? 0}`).slice(0, 400),
-  })
-
-  return { sent: result.sent, provider: result.provider, status: result.status }
+  const metaBody = await metaResp.json().catch(() => ({}))
+  const ok = metaResp.ok && Boolean(metaBody?.messages?.[0]?.id)
+  if (!ok) {
+    console.error('Auto gym_invoice WhatsApp send failed:', metaResp.status, metaBody)
+  }
+  return { sent: ok, status: metaResp.status }
 }
 
 Deno.serve(async (request) => {
@@ -209,51 +193,23 @@ Deno.serve(async (request) => {
 
     const { data: brandSettings } = await serviceClient
       .from('gym_public_settings')
-      .select('public_base_url,gym_name,gym_email')
+      .select('public_base_url')
       .eq('id', true)
       .maybeSingle()
-    const gymName = String(brandSettings?.gym_name || '').trim() || 'The Royal Fitness Manager'
-    const adminEmail =
-      String(brandSettings?.gym_email || '').trim() ||
-      Deno.env.get('ADMIN_ALERT_EMAIL')?.trim() ||
-      ''
     const originBase = brandSettings?.public_base_url || 'https://gym-management-inky-psi.vercel.app'
 
-    // Best-effort ₹0 email owner alert (Brevo preferred, Resend fallback) right after verified payment capture
-    let emailAlert: Record<string, unknown> = { skipped: 'not_configured' }
-    if (isEmailProviderConfigured() && adminEmail && data?.status === 'paid' && data?.member_id) {
-      try {
-        const rupees = Math.round(amountPaise / 100).toLocaleString('en-IN')
-        const mailResult = await sendEmail({
-          to: adminEmail,
-          subject: `Payment Received · ₹${rupees} (Roll #${data.roll_number ?? '—'})`,
-          html: `<p><strong>GPay / UPI payment captured via Razorpay.</strong><br/>Roll: #${data.roll_number ?? '—'}<br/>Amount: ₹${rupees}<br/>Receipt: ${data.receipt_number ?? '—'}</p>`,
-          senderName: gymName,
-        })
-        emailAlert = { sent: mailResult.sent, provider: mailResult.provider }
-      } catch {
-        emailAlert = { sent: false }
-      }
-    }
-
-    // Best-effort automatic 10-field email invoice to the member (WhatsApp kept dormant)
-    let memberInvoiceEmail: Record<string, unknown> = { skipped: 'already_paid' }
+    // Automatic WhatsApp invoice (gym_invoice, en, 10 params) right after verified payment capture
+    let whatsapp: Record<string, unknown> = { skipped: 'already_paid' }
     if (data?.status === 'paid' && data?.member_id) {
       try {
-        memberInvoiceEmail = await sendInvoiceEmail(
-          serviceClient,
-          data.member_id,
-          originBase,
-          String(data.receipt_number ?? ''),
-          gymName,
-        )
-      } catch (emailErr) {
-        console.error('Auto invoice email error:', emailErr)
-        memberInvoiceEmail = { sent: false, error: 'exception' }
+        whatsapp = await sendInvoiceWhatsApp(serviceClient, data.member_id, originBase)
+      } catch (waErr) {
+        console.error('Auto WhatsApp invoice error:', waErr)
+        whatsapp = { sent: false, error: 'exception' }
       }
     }
 
-    return jsonResponse({ ok: true, result: data, emailAlert, memberInvoiceEmail })
+    return jsonResponse({ ok: true, result: data, whatsapp })
   }
 
   if (eventName === 'payment.failed' && orderId) {

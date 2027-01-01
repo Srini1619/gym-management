@@ -14,8 +14,13 @@ import {
 import UpiQrCard from '../components/UpiQrCard'
 import { formatCurrency, formatDate, localDateISO } from '../lib/membership'
 import { PAYMENT_METHODS, paymentAmountError } from '../lib/payments'
+import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import { loadRazorpayCheckoutScript } from '../lib/upi'
-import { buildInvoiceEmailData } from '../lib/whatsapp'
+import {
+  buildGymInvoiceParams,
+  isWhatsAppSendSuccessful,
+  whatsappFunctionErrorMessage,
+} from '../lib/whatsapp'
 import '../Modules.css'
 import './PaymentsPage.css'
 
@@ -432,67 +437,44 @@ export default function PaymentsPage({ supabase }) {
         throw new Error('The database did not return the saved payment receipt.')
       }
 
-      // Free ₹0 notifications: owner payment email alert + optional member invoice email
-      supabase.functions.invoke('send-email-notification', {
-        body: {
-          eventType: 'owner_payment_alert',
-          data: {
-            memberName: savedPayment.member_name,
-            plan: savedPayment.membership_plan,
-            amount: Number(savedPayment.amount),
-            receiptNumber: savedPayment.receipt_number,
-          },
-        },
-      }).catch(() => {})
-
-      let whatsappMessage = 'Payment recorded. Free invoice link is ready below.'
-      let recipientEmail = String(paymentTarget.email ?? '').trim()
-      if (!recipientEmail) {
-        const { data: contactRow } = await supabase
-          .from('members')
-          .select('email')
-          .eq('id', savedPayment.member_id)
-          .maybeSingle()
-        recipientEmail = String(contactRow?.email ?? '').trim()
-      }
-      if (recipientEmail) {
-        let invoicePayload = {
-          memberName: savedPayment.member_name,
-          rollNumber: savedPayment.roll_number,
-          plan: savedPayment.membership_plan,
-          amountPaid: Number(savedPayment.amount),
-          receiptNumber: savedPayment.receipt_number,
-          invoiceUrl: `${window.location.origin}/invoice/${encodeURIComponent(savedPayment.member_id)}`,
-        }
+      // Automatic WhatsApp Invoice (gym_invoice, en, 10 params)
+      let whatsappMessage = 'Payment recorded.'
+      let whatsappError = false
+      const waPhone = normalizeWhatsAppApiPhone(paymentTarget.phone_number)
+      if (/^\d{8,15}$/.test(waPhone)) {
         try {
-          const { data: invoice } = await supabase.rpc('get_public_invoice', {
+          const { data: invoice, error: invoiceError } = await supabase.rpc('get_public_invoice', {
             p_member_id: savedPayment.member_id,
           })
-          if (invoice?.member) {
-            invoicePayload = buildInvoiceEmailData(
-              invoice,
-              window.location.origin,
-              savedPayment.receipt_number,
-            )
+          if (invoiceError) throw new Error(invoiceError.message)
+          if (!invoice?.member) throw new Error('Invoice details could not be loaded.')
+
+          const { data: waResult, error: waErr } = await supabase.functions.invoke('send-whatsapp', {
+            body: {
+              phone: waPhone,
+              templateName: 'gym_invoice',
+              languageCode: 'en',
+              params: buildGymInvoiceParams(invoice, window.location.origin),
+            },
+          })
+          if (waErr) throw new Error(await whatsappFunctionErrorMessage(waErr))
+          if (isWhatsAppSendSuccessful(waResult)) {
+            whatsappMessage = 'Payment recorded & WhatsApp invoice sent (gym_invoice).'
+          } else {
+            whatsappMessage = 'Payment recorded. WhatsApp invoice was not confirmed (check WhatsApp Alerts tab).'
+            whatsappError = true
           }
-        } catch {
-          // Fall back to the receipt snapshot if the RPC lookup fails
+        } catch (waCatch) {
+          whatsappMessage = `Payment recorded. WhatsApp invoice failed: ${errorText(waCatch, 'Unknown error.')}`
+          whatsappError = true
         }
-        supabase.functions.invoke('send-email-notification', {
-          body: {
-            to: recipientEmail,
-            eventType: 'invoice',
-            data: invoicePayload,
-          },
-        }).catch(() => {})
-        whatsappMessage = `Payment recorded & full invoice email queued to ${recipientEmail}.`
       }
 
       setPaymentTarget(null)
       setReceipt({
         ...receiptFromPayment(savedPayment),
         whatsappMessage,
-        whatsappError: false,
+        whatsappError,
       })
       refreshAll()
     } catch (error) {

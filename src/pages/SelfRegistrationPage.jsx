@@ -6,9 +6,11 @@ import GymLogo from '../components/GymLogo'
 import { splitBrandName } from '../lib/brand'
 import { formatCurrency } from '../lib/membership'
 import {
+  normalizeWhatsAppApiPhone,
   normalizeWhatsAppPhone,
   validateSelfRegistration,
 } from '../lib/selfRegistration'
+import { buildGymWelcomeParams } from '../lib/whatsapp'
 import {
   buildUpiPaymentUri,
   loadRazorpayCheckoutScript,
@@ -327,17 +329,6 @@ export default function SelfRegistrationPage({ supabase }) {
             },
             handler(response) {
               const paidRupees = Number(data.amountRupees ?? selectedPlan.price)
-              supabase.functions.invoke('send-email-notification', {
-                body: {
-                  eventType: 'owner_join_alert',
-                  data: {
-                    fullName: fields.full_name,
-                    plan: fields.preferred_plan,
-                    amount: paidRupees,
-                  },
-                },
-              }).catch(() => {})
-
               setUpiSubmission({
                 ...fields,
                 phone_number: phoneNumber,
@@ -376,26 +367,14 @@ export default function SelfRegistrationPage({ supabase }) {
           throw new Error('The database did not return a UPI verification reference.')
         }
 
-        supabase.functions.invoke('send-email-notification', {
-          body: {
-            eventType: 'owner_join_alert',
-            data: {
-              fullName: fields.full_name,
-              plan: fields.preferred_plan,
-              amount: Number(data.amount),
-            },
-          },
-        }).catch(() => {})
-
-        if (fields.email) {
-          supabase.functions.invoke('send-email-notification', {
+        const waPhone = normalizeWhatsAppApiPhone(phoneNumber)
+        if (/^\d{8,15}$/.test(waPhone)) {
+          supabase.functions.invoke('send-whatsapp', {
             body: {
-              to: fields.email,
-              eventType: 'welcome',
-              data: {
-                fullName: fields.full_name,
-                plan: fields.preferred_plan,
-              },
+              phone: waPhone,
+              templateName: 'gym_welcome',
+              languageCode: 'en',
+              params: buildGymWelcomeParams(fields.full_name, fields.preferred_plan),
             },
           }).catch(() => {})
         }
@@ -432,26 +411,15 @@ export default function SelfRegistrationPage({ supabase }) {
         throw new Error(error.message)
       }
 
-      // Free ₹0 notifications: instant owner alert email + welcome email to member
-      supabase.functions.invoke('send-email-notification', {
-        body: {
-          eventType: 'owner_join_alert',
-          data: {
-            fullName: fields.full_name,
-            plan: fields.preferred_plan,
-          },
-        },
-      }).catch(() => {})
-
-      if (fields.email) {
-        supabase.functions.invoke('send-email-notification', {
+      // Automatic WhatsApp Welcome (gym_welcome, en, 2 params)
+      const waPhone = normalizeWhatsAppApiPhone(phoneNumber)
+      if (/^\d{8,15}$/.test(waPhone)) {
+        supabase.functions.invoke('send-whatsapp', {
           body: {
-            to: fields.email,
-            eventType: 'welcome',
-            data: {
-              fullName: fields.full_name,
-              plan: fields.preferred_plan,
-            },
+            phone: waPhone,
+            templateName: 'gym_welcome',
+            languageCode: 'en',
+            params: buildGymWelcomeParams(fields.full_name, fields.preferred_plan),
           },
         }).catch(() => {})
       }

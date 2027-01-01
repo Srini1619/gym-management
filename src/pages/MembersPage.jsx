@@ -10,7 +10,8 @@ import {
 } from '../lib/membership'
 import { normalizeWhatsAppApiPhone } from '../lib/selfRegistration'
 import {
-  buildInvoiceEmailData,
+  buildGymInvoiceParams,
+  isWhatsAppSendSuccessful,
   whatsappFunctionErrorMessage,
 } from '../lib/whatsapp'
 import '../Modules.css'
@@ -300,8 +301,8 @@ function MemberForm({
       }
 
       if (!member) {
-        const recipientEmail = String(result.data.email || registrationInquiry?.email || '').trim()
-        if (recipientEmail) {
+        const phone = normalizeWhatsAppApiPhone(result.data.phone_number)
+        if (/^\d{8,15}$/.test(phone)) {
           try {
             const { data: invoice, error: invoiceError } = await supabase.rpc(
               'get_public_invoice',
@@ -313,35 +314,40 @@ function MemberForm({
             if (!invoice?.member) {
               throw new Error('Invoice details could not be loaded for the new member.')
             }
-            const { data: emailResult, error: notificationError } = await supabase.functions.invoke(
-              'send-email-notification',
+            const { data: waResult, error: notificationError } = await supabase.functions.invoke(
+              'send-whatsapp',
               {
                 body: {
-                  to: recipientEmail,
-                  eventType: 'invoice',
-                  data: buildInvoiceEmailData(invoice, window.location.origin),
+                  phone,
+                  templateName: 'gym_invoice',
+                  languageCode: 'en',
+                  params: buildGymInvoiceParams(invoice, window.location.origin),
                 },
               },
             )
             if (notificationError) {
               throw new Error(await whatsappFunctionErrorMessage(notificationError))
             }
-            if (emailResult?.skipped) {
-              notificationMessage = `Invoice email skipped: ${emailResult.message || 'Set RESEND_API_KEY.'}`
-            } else if (emailResult?.sent) {
-              notificationMessage = `Full invoice email sent to ${recipientEmail}.`
+            if (isWhatsAppSendSuccessful(waResult)) {
+              notificationMessage = 'WhatsApp invoice sent (gym_invoice).'
+            } else if (waResult?.error || waResult?.success === false || waResult?.status === 'failed') {
+              throw new Error(
+                typeof waResult?.message === 'string'
+                  ? waResult.message
+                  : 'Meta WhatsApp did not confirm the invoice message.',
+              )
             } else {
-              notificationMessage = 'Invoice email was not confirmed.'
+              notificationMessage = 'WhatsApp invoice queued (check WhatsApp Alerts tab).'
             }
           } catch (notificationError) {
-            notificationMessage = `Invoice email could not be queued: ${
+            notificationMessage = `WhatsApp invoice could not be queued: ${
               notificationError instanceof Error
                 ? notificationError.message
                 : 'Unknown notification error.'
             }`
           }
         } else {
-          notificationMessage = 'No email on file — invoice link is available in Payments.'
+          notificationMessage = 'Invalid phone number — WhatsApp invoice skipped.'
         }
       }
 
