@@ -379,7 +379,7 @@ export default function PaymentsPage({ supabase }) {
         key: data.keyId,
         amount: data.amount,
         currency: data.currency || 'INR',
-        name: upiSettings?.upi_payee_name || 'GYM Manager',
+        name: upiSettings?.upi_payee_name || 'The Royal Fitness Manager',
         description: `Member #${member.roll_number} - ${member.membership_plan}`,
         order_id: data.orderId,
         prefill: {

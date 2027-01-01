@@ -71,7 +71,7 @@ async function sendInvoiceEmail(
   memberId: string,
   originBase: string,
   receiptNumber: string,
-  gymName = 'GYM Manager',
+  gymName = 'The Royal Fitness Manager',
 ) {
   if (!isEmailProviderConfigured() || !memberId) {
     return { skipped: 'missing_email_provider' }
@@ -212,7 +212,7 @@ Deno.serve(async (request) => {
       .select('public_base_url,gym_name,gym_email')
       .eq('id', true)
       .maybeSingle()
-    const gymName = String(brandSettings?.gym_name || '').trim() || 'GYM Manager'
+    const gymName = String(brandSettings?.gym_name || '').trim() || 'The Royal Fitness Manager'
     const adminEmail =
       String(brandSettings?.gym_email || '').trim() ||
       Deno.env.get('ADMIN_ALERT_EMAIL')?.trim() ||

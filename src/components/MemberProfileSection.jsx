@@ -166,7 +166,11 @@ export default function MemberProfileSection({
               </span>
               <h2>{member.full_name}</h2>
               <p className="profile-subline">
-                Roll #{member.roll_number} · {member.membership_plan} ·{' '}
+                Roll #{member.roll_number}
+                {(member.age || member.gender)
+                  ? ` · ${[member.age ? `${member.age} yrs` : '', member.gender].filter(Boolean).join(', ')}`
+                  : ''}{' '}
+                · {member.membership_plan} ·{' '}
                 <span className={`profile-status-text is-${status}`}>
                   {status === 'active' ? 'Active' : status === 'expiring-soon' ? 'Expiring soon' : status === 'expired' ? 'Expired' : 'Upcoming'}
                 </span>

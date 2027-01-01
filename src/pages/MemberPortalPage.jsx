@@ -56,7 +56,7 @@ import './MemberLogin.css'
 import './MemberPortalLayout.css'
 
 const MEMBER_COLUMNS =
-  'id,full_name,roll_number,phone_number,email,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status,photo_path,expiry_override_allowed'
+  'id,full_name,roll_number,phone_number,email,age,gender,join_date,membership_plan,membership_start_date,membership_end_date,membership_fees,payment_status,photo_path,expiry_override_allowed'
 const HISTORY_LIMIT = 120
 
 function errorText(error, fallback) {

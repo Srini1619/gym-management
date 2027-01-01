@@ -4,7 +4,7 @@ import { formatDate } from '../lib/membership'
 import '../Modules.css'
 
 const INQUIRY_COLUMNS =
-  'id,lead_type,full_name,phone_number,email,preferred_plan,preferred_start_date,emergency_contact,message,status,linked_member_id,reviewed_at,created_at'
+  'id,lead_type,full_name,phone_number,email,age,gender,preferred_plan,preferred_start_date,emergency_contact,message,status,linked_member_id,reviewed_at,created_at'
 
 const FILTERS = [
   { id: 'all', label: 'All' },

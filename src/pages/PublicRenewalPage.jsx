@@ -81,7 +81,7 @@ export default function PublicRenewalPage({ memberId, supabase }) {
         key: data.keyId,
         amount: data.amount,
         currency: data.currency || 'INR',
-        name: upiSettings?.upi_payee_name || 'GYM Manager',
+        name: upiSettings?.upi_payee_name || 'The Royal Fitness Manager',
         description: `Renew #${info.member.roll_number} — ${selectedPlan.name}`,
         order_id: data.orderId,
         theme: { color: '#0d9488' },

@@ -35,7 +35,7 @@ export default function GymBrandSettingsPanel({ supabase, userId }) {
       .maybeSingle()
       .then(({ data, error: fetchError }) => {
         if (cancelled || fetchError || !data) return
-        setName(data.gym_name || 'GYM Manager')
+        setName(data.gym_name || 'The Royal Fitness Manager')
         setTagline(data.gym_tagline || 'Train with intent')
         setPhone(data.gym_phone || '')
         setEmail(data.gym_email || '')
@@ -396,7 +396,7 @@ export default function GymBrandSettingsPanel({ supabase, userId }) {
               <span><strong style={{ color: 'var(--color-cream)' }}>Phone:</strong> {phone.trim() || 'To be added'}</span>
               <span><strong style={{ color: 'var(--color-cream)' }}>Email:</strong> {email.trim() || 'To be added'}</span>
               <span><strong style={{ color: 'var(--color-cream)' }}>Hours:</strong> {hours.trim() || 'To be confirmed'}</span>
-              <span><strong style={{ color: 'var(--color-cream)' }}>Email sign-off:</strong> Regards, {(name.trim() || 'GYM MANAGER').toUpperCase()}</span>
+              <span><strong style={{ color: 'var(--color-cream)' }}>Email sign-off:</strong> Regards, {(name.trim() || 'THE ROYAL FITNESS MANAGER').toUpperCase()}</span>
             </div>
           </div>
 

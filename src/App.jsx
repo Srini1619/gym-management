@@ -443,7 +443,7 @@ function AppShell({ session, onSignOut, supabaseClient, bgMode, onCycleBgMode })
 
         {activePage === 'dashboard' && (
           <footer className="dashboard-footer dashboard-content">
-            <span><span className="footer-mark"><Dumbbell size={13} aria-hidden="true" /></span>GYM MANAGER</span>
+            <span><span className="footer-mark"><Dumbbell size={13} aria-hidden="true" /></span>THE ROYAL FITNESS MANAGER</span>
             <span>Dashboard <span className="footer-divider">/</span> Live member records</span>
           </footer>
         )}
@@ -724,7 +724,7 @@ export default function App() {
 
   let view
   if (supabase && authLoading) {
-    view = <LoadingScreen title="Opening GYM Manager…" message="Checking your session." />
+    view = <LoadingScreen title="Opening The Royal Fitness Manager…" message="Checking your session." />
   } else if (pathname === '/join') {
     view = <SelfRegistrationPage supabase={supabase} />
   } else if (pathname === '/check-in') {

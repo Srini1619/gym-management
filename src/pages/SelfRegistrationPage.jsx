@@ -222,10 +222,21 @@ export default function SelfRegistrationPage({ supabase }) {
       return
     }
 
+    const rawAge = String(values.get('age') ?? '').trim()
+    const parsedAge = rawAge ? Number(rawAge) : null
+    if (parsedAge !== null && (!Number.isInteger(parsedAge) || parsedAge < 10 || parsedAge > 110)) {
+      setFormError('Age must be a whole number between 10 and 110.')
+      return
+    }
+    const rawGender = String(values.get('gender') ?? '').trim()
+    const validGender = ['Male', 'Female', 'Other'].includes(rawGender) ? rawGender : null
+
     const fields = {
       full_name: String(values.get('full_name') ?? '').trim(),
       phone_number: String(values.get('phone_number') ?? '').trim(),
       email: String(values.get('email') ?? '').trim(),
+      age: parsedAge,
+      gender: validGender,
       emergency_contact: String(values.get('emergency_contact') ?? '').trim(),
       preferred_plan: preferredPlan,
       preferred_start_date: String(values.get('preferred_start_date') ?? ''),
@@ -408,6 +419,8 @@ export default function SelfRegistrationPage({ supabase }) {
         full_name: fields.full_name,
         phone_number: phoneNumber,
         email: fields.email || null,
+        age: fields.age,
+        gender: fields.gender,
         preferred_plan: fields.preferred_plan,
         preferred_start_date: fields.preferred_start_date,
         emergency_contact: emergencyContact,
@@ -611,6 +624,27 @@ export default function SelfRegistrationPage({ supabase }) {
                   placeholder="you@example.com"
                   type="email"
                 />
+              </label>
+              <label className="join-field">
+                <span>Age <small>Optional</small></span>
+                <input
+                  inputMode="numeric"
+                  max={110}
+                  min={10}
+                  name="age"
+                  placeholder="e.g. 24"
+                  step={1}
+                  type="number"
+                />
+              </label>
+              <label className="join-field">
+                <span>Gender <small>Optional</small></span>
+                <select defaultValue="" name="gender">
+                  <option value="">Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
               </label>
               <label className="join-field">
                 <span>Preferred plan</span>

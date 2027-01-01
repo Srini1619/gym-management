@@ -23,6 +23,8 @@ function createEmptyForm(registrationInquiry) {
     full_name: registrationInquiry?.full_name ?? '',
     phone_number: registrationInquiry?.phone_number ?? '',
     email: registrationInquiry?.email ?? '',
+    age: registrationInquiry?.age != null ? String(registrationInquiry.age) : '',
+    gender: registrationInquiry?.gender ?? '',
     join_date: today,
     membership_plan: registrationInquiry?.preferred_plan ?? '',
     membership_start_date: registrationInquiry?.preferred_start_date ?? today,
@@ -37,6 +39,8 @@ function getFormFromMember(member) {
     full_name: member.full_name,
     phone_number: member.phone_number,
     email: member.email ?? '',
+    age: member.age != null ? String(member.age) : '',
+    gender: member.gender ?? '',
     join_date: member.join_date,
     membership_plan: member.membership_plan,
     membership_start_date: member.membership_start_date,
@@ -230,11 +234,20 @@ function MemberForm({
     }
 
     setSaving(true)
+    const rawAge = String(form.age ?? '').trim()
+    const parsedAge = rawAge ? Number(rawAge) : null
+    if (parsedAge !== null && (!Number.isInteger(parsedAge) || parsedAge < 10 || parsedAge > 110)) {
+      setSaving(false)
+      setErrorMessage('Age must be a whole number between 10 and 110.')
+      return
+    }
     const payload = {
       ...form,
       full_name: form.full_name.trim(),
       phone_number: form.phone_number.trim(),
       email: form.email.trim() || null,
+      age: parsedAge,
+      gender: form.gender || null,
       membership_fees: Number(form.membership_fees),
       photo_path: form.photo_path || null,
     }
@@ -496,6 +509,29 @@ function MemberForm({
               type="email"
               value={form.email}
             />
+          </label>
+          <label className="form-field">
+            <span>Age <small>Optional</small></span>
+            <input
+              inputMode="numeric"
+              max={110}
+              min={10}
+              name="age"
+              onChange={handleChange}
+              placeholder="e.g. 24"
+              step={1}
+              type="number"
+              value={form.age}
+            />
+          </label>
+          <label className="form-field">
+            <span>Gender <small>Optional</small></span>
+            <select name="gender" onChange={handleChange} value={form.gender}>
+              <option value="">Select gender</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
           </label>
 
           <label className="form-field">
@@ -1008,7 +1044,12 @@ export default function MembersPage({
                         )}
                         <span className="table-member-copy">
                           <strong>{member.full_name}</strong>
-                          <small>{member.roll_number} · {member.phone_number}</small>
+                          <small>
+                            {member.roll_number} · {member.phone_number}
+                            {(member.age || member.gender)
+                              ? ` · ${[member.age ? `${member.age} yrs` : '', member.gender].filter(Boolean).join(', ')}`
+                              : ''}
+                          </small>
                         </span>
                       </div>
                     </td>
@@ -1218,7 +1259,7 @@ export default function MembersPage({
               <a
                 className="primary-button"
                 href={`https://wa.me/${normalizeWhatsAppApiPhone(activationModal.phoneNumber)}?text=${encodeURIComponent(
-                  `Hi ${activationModal.memberName}, welcome to GYM Manager! Tap this private link to activate your Member Portal and create your password:\n${activationModal.actionLink}`,
+                  `Hi ${activationModal.memberName}, welcome to The Royal Fitness Manager! Tap this private link to activate your Member Portal and create your password:\n${activationModal.actionLink}`,
                 )}`}
                 rel="noreferrer"
                 target="_blank"

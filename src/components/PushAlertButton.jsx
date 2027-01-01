@@ -53,7 +53,7 @@ export default function PushAlertButton({ supabase, userId, memberId }) {
       }
 
       if (reg?.showNotification) {
-        await reg.showNotification('GYM Manager Alerts ON 💪', {
+        await reg.showNotification('The Royal Fitness Manager Alerts ON 💪', {
           body: 'You’ll get free workout, streak & renewal notifications right here.',
           icon: '/icon-192.svg',
           badge: '/icon-192.svg',

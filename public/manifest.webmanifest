@@ -1,5 +1,5 @@
 {
-  "name": "GYM Manager",
+  "name": "The Royal Fitness Manager",
   "short_name": "GYM App",
   "description": "Smart gym management, member pass, Push/Pull/Legs tracker, attendance & GPay payments.",
   "start_url": "/member-login",

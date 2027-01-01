@@ -8,7 +8,7 @@ import {
 } from './brand.js'
 
 test('splits single and multi-word brand names for two-tone wordmark', () => {
-  assert.deepEqual(splitBrandName('GYM Manager'), { primary: 'GYM', accent: ' MANAGER' })
+  assert.deepEqual(splitBrandName('The Royal Fitness Manager'), { primary: 'THE ROYAL FITNESS', accent: ' MANAGER' })
   assert.deepEqual(splitBrandName('Kumbakonam Iron Club'), { primary: 'KUMBAKONAM IRON', accent: ' CLUB' })
   assert.deepEqual(splitBrandName('Ironworks'), { primary: 'IRONWORKS', accent: '' })
 })
